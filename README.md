@@ -50,7 +50,13 @@ Keep the API key out of this repository and out of chat. Store it only in the Ap
 
 1. Open [Gmail filter settings](https://mail.google.com/mail/u/0/#settings/filters). Click the gear icon, choose **See all settings**, then open **Filters and Blocked Addresses**.
 2. Click **Create a new filter**.
-3. In **From**, enter your newsletter senders joined with ` OR `. For example: `news@example.com OR digest@example.org`. Add only senders whose mail is all newsletter content. Leave out banks, shops, and anything that sends account or login mail.
+3. In **From**, type one line that lists every sender inside `from:( )`, with `OR` in capital letters between addresses. Example:
+
+   ```
+   from:(dw@email.dailywire.com OR noreply@reply.statesman.com OR email.replies@newsletter.mobilize.us)
+   ```
+
+   Replace the example addresses with your own senders. Add only senders whose mail is all newsletter content. Leave out banks, shops, and anything that sends account or login mail.
 4. Click **Create filter**.
 5. Check **Apply the label**, choose **New label**, and name it `newsletter`.
 6. Check **Skip the Inbox (Archive it)**.
