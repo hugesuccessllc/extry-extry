@@ -44,7 +44,7 @@ Acceptance: a test newsletter appears under the `newsletter` label and not in th
 ```javascript
 // Bump this on every change. The digest footer shows it, so you can tell
 // which copy of the script is deployed. Format: v1.YYYYMMDD.N
-const VERSION = 'v1.20261231.1';
+const VERSION = 'v1.20261231.2';
 
 const CONFIG = {
   label: 'newsletter',
@@ -53,6 +53,7 @@ const CONFIG = {
   model: 'gemini-3.5-flash-lite', // lowest-cost model; see README for upgrade notes
   defaultLookbackHours: 12,    // used only on the first run
   recipient: Session.getActiveUser().getEmail(),
+  footerUrl: 'https://github.com/hugesuccessllc/extry-extry', // quiet link at the end of each digest
 };
 
 // Remove links and long digit runs before any text leaves Gmail.
@@ -114,7 +115,9 @@ function renderEmailHtml(summary, sourceLines) {
     '<h3 style="margin:0 0 6px;font-size:14px;color:#5f6368">Sources</h3>\n' +
     '<div style="font-size:13px;color:#5f6368">\n' + sources + '\n</div>\n' +
     '<div style="margin-top:16px;font-size:12px;color:#9aa0a6">extry-extry ' +
-    VERSION + '</div>\n</div>';
+    VERSION + ' &middot; <a href="' + escapeHtml(CONFIG.footerUrl) +
+    '" style="color:#9aa0a6;text-decoration:none">' +
+    escapeHtml(CONFIG.footerUrl.replace(/^https?:\/\//, '')) + '</a></div>\n</div>';
 }
 
 function briefing() {
@@ -182,7 +185,7 @@ function briefing() {
 
   // The plain-text body is the fallback for mail clients that do not show HTML.
   const body = summary + '\n\nSources\n' + sourceLines.join('\n') +
-    '\n\nextry-extry ' + VERSION;
+    '\n\nextry-extry ' + VERSION + '\n' + CONFIG.footerUrl;
 
   MailApp.sendEmail(CONFIG.recipient, subject, body,
     { htmlBody: renderEmailHtml(summary, sourceLines) });
@@ -222,6 +225,7 @@ Notes on the script:
 - Each briefing email arrives near 6:05 a.m., 10:05 a.m., and 5:05 p.m. Central.
 - The briefing groups items by topic and cites each with a bracketed number.
 - The Sources list gives the real sender and subject for every number cited.
+- The email ends with a small gray footer that shows the script version and a link to the project page, set by `CONFIG.footerUrl`. The summary itself still contains no links.
 - The email renders topic headings, bullets, and bold text. No raw `**` or leading `*` characters show. A plain-text version is included for clients that do not show HTML.
 - No links or 6–8 digit numbers appear in the summary.
 - Account, login, or security mail is not in the corpus. Verify by checking that no such sender is in the filter.

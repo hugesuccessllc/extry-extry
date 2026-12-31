@@ -177,16 +177,32 @@ RSpec.describe 'Newsletter briefing script' do
       expect(headers).to eq('x-goog-api-key' => 'test-key')
     end
 
-    it 'shows the script version at the end of both the plain and HTML bodies' do
+    it 'ends both bodies with the script version and the project link' do
       result = run_js(<<~JS)
         #{harness}
         fetchReturning(200, '**Topic**\\n* Item [1].');
         briefing();
-        console.log(JSON.stringify({ sent, version: VERSION }));
+        console.log(JSON.stringify({ sent, version: VERSION, url: CONFIG.footerUrl }));
       JS
       _recipient, _subject, body, options = result['sent'].first
-      expect(body).to end_with("extry-extry #{result['version']}")
-      expect(options['htmlBody']).to include("extry-extry #{result['version']}</div>")
+      url = result['url']
+      expect(url).to eq('https://github.com/hugesuccessllc/extry-extry')
+      expect(body).to end_with("extry-extry #{result['version']}\n#{url}")
+      expect(options['htmlBody']).to include("extry-extry #{result['version']} &middot; ")
+      expect(options['htmlBody']).to include(%(<a href="#{url}"))
+      expect(options['htmlBody']).to match(%r{github\.com/hugesuccessllc/extry-extry</a></div>\n</div>\z})
+    end
+
+    it 'keeps links out of the summary section' do
+      result = run_js(<<~JS)
+        #{harness}
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify(sent));
+      JS
+      html = result.first[3]['htmlBody']
+      summary_part = html[0...html.index('Sources</h3>')]
+      expect(summary_part).not_to include('<a ')
     end
 
     def expect_silent_run(result)
