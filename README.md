@@ -2,37 +2,53 @@
 
 A Google AI project to filter and summarize newsletters.
 
-extry-extry sends you one briefing email at 8:05 a.m. and 5:05 p.m. Central. Gmail filters move your newsletters under a label. A Google Apps Script reads that label, sends the new newsletters to the Gemini API for a summary, and emails you the result. Each item in the briefing names its sender and subject line.
+## Google AI Studio in brief
 
-The full design is in [BUILD_SPEC.md](BUILD_SPEC.md). This README walks through setup. Follow the steps in order.
+[Google AI Studio](https://aistudio.google.com/) is Google's browser console for Gemini models. You test prompts there, create Gemini API keys, and manage the billing behind them. Each key belongs to a Google Cloud project, and AI Studio creates one project and one key for new users by default ([billing guide](https://ai.google.dev/gemini-api/docs/billing)).
 
-## What you need
+extry-extry sends you one briefing email at 8:05 a.m. and 5:05 p.m. Central. Gmail filters move your newsletters under a label. An Apps Script reads that label, sends the new mail to the Gemini API for a summary, and emails you the result. Each item names its sender and subject line. The full design is in [BUILD_SPEC.md](BUILD_SPEC.md).
 
-- The Google account whose inbox receives the newsletters.
-- A Google Cloud billing account. The Gemini API key must belong to a project with billing enabled.
-- About 30 minutes for the first setup.
+## Billing for Google Workspace accounts
 
-## Links
+### Free tier and paid tier
 
-- [Gmail filter settings](https://mail.google.com/mail/u/0/#settings/filters): create the newsletter label and filter.
-- [Google AI Studio](https://aistudio.google.com/): the web console for Gemini. You create the API key here.
-- [AI Studio API keys](https://aistudio.google.com/app/apikey): the page that lists and creates keys.
-- [Google Cloud Billing](https://console.cloud.google.com/billing): attach a billing account to your project.
-- [Apps Script](https://script.google.com/): where the script runs.
-- [Gemini model list](https://ai.google.dev/gemini-api/docs/models): the model IDs you can put in the script.
-- [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing): what a briefing costs. Check this before you start.
-- [Gemini API terms](https://ai.google.dev/gemini-api/terms): how Google uses data sent under each tier.
-- [Apps Script triggers](https://developers.google.com/apps-script/guides/triggers): how the scheduled runs work.
-- [Apps Script properties](https://developers.google.com/apps-script/guides/properties): where the API key is stored.
-- [Apps Script quotas](https://developers.google.com/apps-script/guides/services/quotas): daily limits on mail and outside calls.
+New accounts start on the Free Tier, which allows certain models up to lower rate limits ([billing guide](https://ai.google.dev/gemini-api/docs/billing)). The Paid Tier gives higher rate limits and advanced models. It requires a linked billing account and a prepayment, usually $5 ([billing guide](https://ai.google.dev/gemini-api/docs/billing)). Paid Tier prompts and responses stay out of Google product improvement ([billing guide](https://ai.google.dev/gemini-api/docs/billing)).
+
+Prepay works like a balance. The Gemini API serves requests only while the balance is above $0 ([billing guide](https://ai.google.dev/gemini-api/docs/billing#verify-billing)). The [AI Studio Billing page](https://aistudio.google.com/billing) shows the balance.
+
+### What your Workspace admin must enable
+
+Every Workspace edition gets AI Studio by default. The admin can limit it by organizational unit or group ([AI Studio Workspace guide](https://aistudio.google.com/docs/workspace)). If a user sees "You do not have access to Google AI Studio," the admin has most likely turned it off for that user ([AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#troubleshooting)).
+
+An admin in the [Admin console](https://admin.google.com/) needs to check these settings for your organizational unit or group. Each path comes from Google's admin checklist ([AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#admin-checklist)).
+
+1. **Apps > Additional Google services > AI Studio**: set Service status to **ON**. Turning AI Studio off also blocks Gemini API billing for those users ([Turn AI Studio on or off](https://knowledge.workspace.google.com/admin/users/access/turn-google-ai-studio-on-or-off-for-users)).
+2. **Apps > Additional Google services > Google Cloud Platform**: set Service status to **ON**. AI Studio alone does not let users create projects or keys ([Control who uses Google Cloud](https://support.google.com/a/answer/9197205)).
+3. **Cloud Resource Manager API settings > Project Creation Settings**: turn on **Allow users to create projects** ([AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#admin-checklist)).
+4. If the domain removed the default **Project Creator** role, either grant that role to the user or create a project for them and have them import it into AI Studio ([AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#admin-checklist)).
+5. Check that no organization policy blocks `generativelanguage.googleapis.com` ([restricting services](https://cloud.google.com/organization-policy/restrict-services)).
+
+A Workspace for Education account must belong to a user 18 or older ([AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#admin-checklist)).
+
+An admin who wants only billing managers to have AI Studio can create a group, turn on its **Security** label, and set AI Studio to ON for that group only ([AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#billing-group)).
+
+Domains start with the **Billing Account Creator** role for all users at the organization level ([Resource Manager docs](https://docs.cloud.google.com/resource-manager/docs/creating-managing-organization)). The admin changes this only if the domain has removed it.
+
+### What you do to pay for the Paid Tier
+
+1. Open [AI Studio API keys](https://aistudio.google.com/api-keys) or [Projects](https://aistudio.google.com/projects) and click **Set up billing** next to the project ([billing guide](https://ai.google.dev/gemini-api/docs/billing#setup-billing)).
+2. Accept the Terms of Service for your country. Enter your contact details and payment method, or pick an existing billing account ([billing guide](https://ai.google.dev/gemini-api/docs/billing#setup-billing)).
+3. Make the initial Prepay purchase, usually $5. Some accounts get a Postpay plan for a short period instead ([billing guide](https://ai.google.dev/gemini-api/docs/billing#setup-billing)).
+
+The billing docs do not say whether a Workspace admin can see or block a billing account that you create. Ask your admin before you add a payment method with your work login.
 
 ## Setup
 
-Keep the API key out of this repository and out of chat. It lives in one place only: the Apps Script Script Properties screen.
+Keep the API key out of this repository and out of chat. Store it only in the Apps Script Script Properties screen.
 
 ### Step 1: Create the Gmail label and filter
 
-1. Open [Gmail filter settings](https://mail.google.com/mail/u/0/#settings/filters). In Gmail, click the gear icon, choose **See all settings**, then open **Filters and Blocked Addresses**.
+1. Open [Gmail filter settings](https://mail.google.com/mail/u/0/#settings/filters). Click the gear icon, choose **See all settings**, then open **Filters and Blocked Addresses**.
 2. Click **Create a new filter**.
 3. In **From**, enter your newsletter senders joined with ` OR `. For example: `news@example.com OR digest@example.org`. Add only senders whose mail is all newsletter content. Leave out banks, shops, and anything that sends account or login mail.
 4. Click **Create filter**.
@@ -41,16 +57,13 @@ Keep the API key out of this repository and out of chat. It lives in one place o
 7. Check **Also apply filter to matching conversations** to include mail that already arrived.
 8. Click **Create filter**.
 
-To confirm it works, wait for the next newsletter. It should appear under the `newsletter` label and not in the Inbox.
+The next newsletter should appear under the `newsletter` label and not in the Inbox.
 
 ### Step 2: Get a Gemini API key
 
-1. Open [Google AI Studio](https://aistudio.google.com/) and sign in with the account that owns the inbox. If the account belongs to a Google Workspace, use a project inside that Workspace.
-2. Open [the API keys page](https://aistudio.google.com/app/apikey).
-3. Click **Create API key**. Pick a Google Cloud project. If that project has no billing, link a billing account in [Google Cloud Billing](https://console.cloud.google.com/billing) when AI Studio or Cloud asks.
-4. Copy the key and keep it in your password manager. Do not paste it into chat, a file, a doc, or this repository.
-
-The spec assumes a billed project. Google's data-use terms differ by tier, so read the [Gemini API terms](https://ai.google.dev/gemini-api/terms) before you rely on that.
+1. Complete the billing steps above so the project is on the Paid Tier.
+2. Open [AI Studio API keys](https://aistudio.google.com/api-keys) and copy the key for that project.
+3. Store the key in your password manager. Do not paste it into chat, a file, a doc, or this repository.
 
 ### Step 3: Create the Apps Script project
 
@@ -58,7 +71,7 @@ The spec assumes a billed project. Google's data-use terms differ by tier, so re
 2. Click the title **Untitled project** and rename it `Newsletter Briefing`.
 3. Delete the default code in `Code.gs`.
 4. Open [BUILD_SPEC.md](BUILD_SPEC.md), copy the JavaScript under **Step 4: Script**, and paste it into `Code.gs`.
-5. Find `model: 'MODEL_NAME'` in the `CONFIG` block. Replace `MODEL_NAME` with a model ID from the [Gemini model list](https://ai.google.dev/gemini-api/docs/models). Use the ID exactly as the page shows it, without the `models/` prefix.
+5. Find `model: 'MODEL_NAME'` in the `CONFIG` block. Replace `MODEL_NAME` with a model ID from the [Gemini model list](https://ai.google.dev/gemini-api/docs/models). Use the ID as the page shows it, without the `models/` prefix.
 6. Save with Ctrl+S.
 
 The spec also lists a `MODEL_NAME` Script Property. The script does not read it, so set the model in `CONFIG` as shown above.
@@ -87,7 +100,7 @@ The spec also lists a `MODEL_NAME` Script Property. The script does not read it,
 1. Choose `setupTriggers` from the function menu and click **Run**.
 2. Click the clock icon in the left sidebar, labeled **Triggers**. You should see two `briefing` triggers, one near 8 a.m. and one near 5 p.m.
 
-Apps Script runs time-based triggers within a window near the requested minute, not at the exact minute.
+Apps Script runs time-based triggers within a window near the requested minute, not at the exact minute ([Apps Script triggers](https://developers.google.com/apps-script/guides/triggers)).
 
 ## Keep secrets out of the repository
 
@@ -95,7 +108,7 @@ Apps Script runs time-based triggers within a window near the requested minute, 
 
 Check a path before you commit it with `git check-ignore -v <path>`. The command prints the rule that matches. It prints nothing when the file is not ignored.
 
-`.gitignore` is a backstop. Keep the key in Script Properties. Never print it in a log or put it in a comment. If a key leaks, delete it in [AI Studio](https://aistudio.google.com/app/apikey), create a new one, and update `GEMINI_KEY`.
+`.gitignore` is a backstop. Keep the key in Script Properties. Never print it in a log or put it in a comment. If a key leaks, delete it in [AI Studio](https://aistudio.google.com/api-keys), create a new one, and update `GEMINI_KEY`.
 
 ## Troubleshooting
 
@@ -103,6 +116,7 @@ Check a path before you commit it with `git check-ignore -v <path>`. The command
 - **A failure email arrived.** Gemini returned an error, such as a bad key, a bad model ID, or a billing problem. The script does not advance `LAST_RUN`, so the next run covers the same window. Read the cause in the Executions log.
 - **The failure email reports HTTP 404.** The `model` value does not match a current model. Copy the ID again from the [model list](https://ai.google.dev/gemini-api/docs/models).
 - **The permissions prompt keeps returning.** Run the function once from the editor and approve every item on the screen.
+- **AI Studio or project creation fails for a Workspace user.** Send your admin the admin steps above. The error messages and their fixes are listed in the [AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#project-creation-errors).
 
 ## Maintenance
 
