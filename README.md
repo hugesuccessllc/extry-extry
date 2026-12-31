@@ -110,7 +110,7 @@ The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` goes t
    - **Connect to an external service.** `UrlFetchApp` sends the newsletter text to the Gemini API. It requires `script.external_request` ([UrlFetchApp reference](https://developers.google.com/apps-script/reference/url-fetch/url-fetch-app)).
    - **Send email as you.** `MailApp` sends the briefing and the failure notice. It requires `script.send_mail` ([MailApp reference](https://developers.google.com/apps-script/reference/mail/mail-app)). Full Gmail access already includes sending, so this line adds no extra power.
    - **Allow this application to run when you are not present.** `ScriptApp` creates the three daily triggers. It requires `script.scriptapp` ([ScriptApp reference](https://developers.google.com/apps-script/reference/script/script-app)).
-4. Check your inbox for a briefing email. If the `newsletter` label has no mail from the last 12 hours, the script sends nothing. To force a test on mail you have already seen, choose `resetLastRun` in the function dropdown and click **Run**, then run `briefing` again. The reset makes the next run look back 12 hours, as it does on a first run. You can also label one newsletter by hand and run again.
+4. Check your inbox for a briefing email. If the `newsletter` label has no mail from the last 12 hours, the script sends nothing. To run a fresh test on mail you have already seen, open **Project Settings > Script Properties**, set `LAST_RUN` to `0`, save, and run `briefing` again. A value of `0` makes the run look back 12 hours, as it does on a first run. The script creates `LAST_RUN` during the first run, and every run that reaches the end moves it forward, including a run that finds no mail. You can also label one newsletter by hand and run again.
 5. Open **Executions** in the left sidebar to see the log of each run. Errors show there.
 
 ### Step 7: Create the schedule
@@ -158,7 +158,6 @@ Check a path before you commit it with `git check-ignore -v <path>`. The command
 - To stop briefings, open **Triggers** and delete all three triggers.
 - To change the times, edit `setupTriggers` in the script and run it again. It removes the old triggers before it creates new ones.
 - Check the Sources list in a briefing now and then. Confirm the filter still matches only newsletters.
-- To re-run the briefing on recent mail, run `resetLastRun`, then `briefing`. It sends a new email that repeats newsletters you have already summarized.
 - To test the email formatting, run `rspec` in this folder. It needs Ruby, RSpec, and Node.js. The specs run the script from BUILD_SPEC.md with stubbed Google services, so they send no mail and call no API.
 
 ## Future work
