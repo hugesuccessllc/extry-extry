@@ -37,7 +37,6 @@ Acceptance: a test newsletter appears under the `newsletter` label and not in th
 2. Replace the default code with the script in Step 4.
 3. Project Settings (gear) → **Script Properties** → add:
    - `GEMINI_KEY`: the API key from Step 2.
-   - `MODEL_NAME`: a current Gemini model name from AI Studio (set in the script constant if preferred).
    - `LAST_RUN`: leave unset on first run. The script handles the default.
 
 ## Step 4: Script
@@ -47,7 +46,7 @@ const CONFIG = {
   label: 'newsletter',
   maxThreads: 60,              // cap per briefing
   maxCharsPerEmail: 3000,      // cap per message body sent to the model
-  model: 'MODEL_NAME',         // replace with a current Gemini model name
+  model: 'gemini-3.5-flash-lite', // lowest-cost model; see README for upgrade notes
   defaultLookbackHours: 12,    // used only on the first run
   recipient: Session.getActiveUser().getEmail(),
 };

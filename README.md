@@ -71,10 +71,10 @@ The next newsletter should appear under the `newsletter` label and not in the In
 2. Click the title **Untitled project** and rename it `Newsletter Briefing`.
 3. Delete the default code in `Code.gs`.
 4. Open [BUILD_SPEC.md](BUILD_SPEC.md), copy the JavaScript under **Step 4: Script**, and paste it into `Code.gs`.
-5. Find `model: 'MODEL_NAME'` in the `CONFIG` block. Replace `MODEL_NAME` with a model ID from the [Gemini model list](https://ai.google.dev/gemini-api/docs/models). Use the ID as the page shows it, without the `models/` prefix.
+5. The `CONFIG` block already sets `model: 'gemini-3.5-flash-lite'`, the lowest-cost model in the spec. Leave it as is. The ID comes from the [Gemini model list](https://ai.google.dev/gemini-api/docs/models). If Google retires the model, copy a current Flash-Lite ID from that page.
 6. Save with Ctrl+S.
 
-The spec also lists a `MODEL_NAME` Script Property. The script does not read it, so set the model in `CONFIG` as shown above.
+The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` and `LAST_RUN` go there.
 
 ### Step 4: Store the API key as a Script Property
 
