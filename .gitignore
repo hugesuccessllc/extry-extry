@@ -54,3 +54,23 @@ build-iPhoneSimulator/
 
 # Used by RuboCop. Remote config files pulled in from inherit_from directive.
 # .rubocop-https?--*
+
+## Secrets: API keys, tokens, OAuth credentials. Never commit these.
+## Put a secret in a file below and git will skip it. Use the
+## Apps Script Script Properties screen for the Gemini key when possible.
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.secret
+*.secrets
+secret*
+secrets/
+credentials*.json
+client_secret*.json
+token*.json
+.clasprc.json
+config.local.*
+*.local.txt
