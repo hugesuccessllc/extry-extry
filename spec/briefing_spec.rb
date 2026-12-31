@@ -4,10 +4,12 @@ require 'json'
 require 'open3'
 require 'tmpdir'
 
-# These specs run the Apps Script code from BUILD_SPEC.md under Node.js.
+# These specs run src/Code.gs under Node.js.
 # The Google services are replaced with small stubs, so nothing leaves this machine.
 RSpec.describe 'Newsletter briefing script' do
-  SPEC_PATH = File.expand_path('../BUILD_SPEC.md', __dir__)
+  SCRIPT_PATH = File.expand_path('../src/Code.gs', __dir__)
+  SPEC_DOC_PATH = File.expand_path('../BUILD_SPEC.md', __dir__)
+  README_PATH = File.expand_path('../README.md', __dir__)
 
   STUBS = <<~JS
     const sent = [];
@@ -20,8 +22,7 @@ RSpec.describe 'Newsletter briefing script' do
   JS
 
   def script_source
-    text = File.read(SPEC_PATH)
-    text[/```javascript\n(.*?)```/m, 1] or raise 'No javascript block in BUILD_SPEC.md'
+    File.read(SCRIPT_PATH)
   end
 
   # Runs the script plus +extra+ under Node and returns the parsed JSON it prints.
@@ -89,6 +90,19 @@ RSpec.describe 'Newsletter briefing script' do
 
     it 'returns an empty string for empty input' do
       expect(to_html('')).to eq('')
+    end
+  end
+
+  describe 'repository layout' do
+    it 'keeps exactly one copy of the script, in src/Code.gs' do
+      expect(File.read(SPEC_DOC_PATH)).not_to include('```javascript')
+      expect(File.read(SPEC_DOC_PATH)).to include('[src/Code.gs](src/Code.gs)')
+      expect(File.read(README_PATH)).to include('[src/Code.gs](src/Code.gs)')
+      expect(File.exist?(SCRIPT_PATH)).to be(true)
+    end
+
+    it 'declares the version in src/Code.gs' do
+      expect(File.read(SCRIPT_PATH)).to match(/^const VERSION = 'v1\.\d{8}\.\d+';$/)
     end
   end
 
