@@ -121,15 +121,17 @@ RSpec.describe 'Newsletter briefing script' do
           getScriptProperties: () => ({
             getProperty: k => (k === 'GEMINI_KEY' ? 'test-key' : (props[k] || null)),
             setProperty: (k, v) => { props[k] = v; },
+            deleteProperty: k => { delete props[k]; },
           }),
         };
+        const queries = [];
         const message = {
           getDate: () => new Date(),
           getFrom: () => 'The Statesman <news@example.com>',
           getSubject: () => 'Morning briefing',
           getPlainBody: () => 'Body text',
         };
-        globalThis.GmailApp = { search: () => [{ getMessages: () => [message] }] };
+        globalThis.GmailApp = { search: q => { queries.push(q); return [{ getMessages: () => [message] }]; } };
         function fetchReturning(code, text) {
           globalThis.UrlFetchApp = { fetch: () => ({
             getResponseCode: () => code,
@@ -153,6 +155,33 @@ RSpec.describe 'Newsletter briefing script' do
       expect(body).to include('**Topic**')
       expect(options['htmlBody']).to include('Topic</h3>').and include('Item one [1].</li>')
       expect(result['props']).to have_key('LAST_RUN')
+    end
+
+    it 'searches since LAST_RUN when it is set' do
+      result = run_js(<<~JS)
+        #{harness}
+        props.LAST_RUN = String(Date.now() - 60 * 1000);
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify({ queries, now: Math.floor(Date.now() / 1000) }));
+      JS
+      since = result['queries'].first[/after:(\d+)/, 1].to_i
+      expect(result['now'] - since).to be_between(55, 70)
+    end
+
+    it 'resetLastRun clears LAST_RUN so the next run looks back 12 hours' do
+      result = run_js(<<~JS)
+        #{harness}
+        props.LAST_RUN = String(Date.now() - 60 * 1000);
+        resetLastRun();
+        const cleared = !('LAST_RUN' in props);
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify({ cleared, queries, now: Math.floor(Date.now() / 1000) }));
+      JS
+      expect(result['cleared']).to be(true)
+      since = result['queries'].first[/after:(\d+)/, 1].to_i
+      expect(result['now'] - since).to be_between(12 * 3600 - 5, 12 * 3600 + 5)
     end
 
     it 'sends a plain failure notice and keeps LAST_RUN unchanged on a Gemini error' do

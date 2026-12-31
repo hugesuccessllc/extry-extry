@@ -183,6 +183,12 @@ function briefing() {
   props.setProperty('LAST_RUN', String(now));
 }
 
+// Forget the last run, so the next briefing() looks back defaultLookbackHours
+// as it does on a first run. Use it to re-run on mail you have already seen.
+function resetLastRun() {
+  PropertiesService.getScriptProperties().deleteProperty('LAST_RUN');
+}
+
 function setupTriggers() {
   // Remove old triggers for this function first.
   ScriptApp.getProjectTriggers().forEach(t => {
