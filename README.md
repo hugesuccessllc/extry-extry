@@ -104,7 +104,12 @@ The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` goes t
 
    ![Google consent screen listing four permissions: Gmail, external service, send email, and run when not present](docs/script-permissions.png)
 
-   The Gmail line reads "Read, compose, send, and permanently delete all your email." That is wildly broad, and the script only reads mail. It is still the only way to give `GmailApp` access. Google's docs say every `GmailApp` method requires the full `https://mail.google.com/` scope, so the choice is all or nothing ([GmailApp reference](https://developers.google.com/apps-script/reference/gmail/gmail-app)).
+   The script needs all four permissions. Each one comes from a call in the code, and Google assigns each call a fixed scope:
+
+   - **Read, compose, send, and permanently delete all your email from Gmail.** The script uses `GmailApp` to read newsletters. That is wildly broad, and the script only reads mail. It is still the only way to give `GmailApp` access. Every `GmailApp` method requires the full `https://mail.google.com/` scope, so the choice is all or nothing ([GmailApp reference](https://developers.google.com/apps-script/reference/gmail/gmail-app)).
+   - **Connect to an external service.** `UrlFetchApp` sends the newsletter text to the Gemini API. It requires `script.external_request` ([UrlFetchApp reference](https://developers.google.com/apps-script/reference/url-fetch/url-fetch-app)).
+   - **Send email as you.** `MailApp` sends the briefing and the failure notice. It requires `script.send_mail` ([MailApp reference](https://developers.google.com/apps-script/reference/mail/mail-app)). Full Gmail access already includes sending, so this line adds no extra power.
+   - **Allow this application to run when you are not present.** `ScriptApp` creates the three daily triggers. It requires `script.scriptapp` ([ScriptApp reference](https://developers.google.com/apps-script/reference/script/script-app)).
 4. Check your inbox for a briefing email. If the `newsletter` label has no mail from the last 12 hours, the script sends nothing. To force a test, label one newsletter by hand and run again.
 5. Open **Executions** in the left sidebar to see the log of each run. Errors show there.
 
