@@ -1,0 +1,248 @@
+# frozen_string_literal: true
+
+require 'json'
+require 'open3'
+require 'tmpdir'
+
+# These specs run the Apps Script code from BUILD_SPEC.md under Node.js.
+# The Google services are replaced with small stubs, so nothing leaves this machine.
+RSpec.describe 'Newsletter briefing script' do
+  SPEC_PATH = File.expand_path('../BUILD_SPEC.md', __dir__)
+
+  STUBS = <<~JS
+    const sent = [];
+    globalThis.Session = {
+      getActiveUser: () => ({ getEmail: () => 'me@example.com' }),
+      getScriptTimeZone: () => 'America/Chicago',
+    };
+    globalThis.Utilities = { formatDate: () => 'Dec 31, 11:13 AM' };
+    globalThis.MailApp = { sendEmail: (...args) => sent.push(args) };
+  JS
+
+  def script_source
+    text = File.read(SPEC_PATH)
+    text[/```javascript\n(.*?)```/m, 1] or raise 'No javascript block in BUILD_SPEC.md'
+  end
+
+  # Runs the script plus +extra+ under Node and returns the parsed JSON it prints.
+  def run_js(extra)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, 'runner.js')
+      File.write(path, [STUBS, script_source, extra].join("\n"))
+      out, err, status = Open3.capture3('node', path)
+      raise "node failed: #{err}" unless status.success?
+
+      JSON.parse(out)
+    end
+  end
+
+  def to_html(markdown)
+    run_js("console.log(JSON.stringify(markdownToHtml(#{markdown.to_json})));")
+  end
+
+  describe 'markdownToHtml' do
+    it 'turns a bold line into a heading' do
+      expect(to_html('**Austin Local News**')).to include('<h3').and include('Austin Local News</h3>')
+    end
+
+    it 'turns star lines into list items inside one list' do
+      html = to_html("* First item\n* Second item")
+      expect(html.scan('<ul').size).to eq(1)
+      expect(html.scan('<li').size).to eq(2)
+      expect(html).to include('First item</li>').and include('</ul>')
+    end
+
+    it 'closes a list before the next heading' do
+      html = to_html("**One**\n* a\n\n**Two**\n* b")
+      expect(html.scan('<ul').size).to eq(2)
+      expect(html.index('</ul>')).to be < html.index('Two</h3>')
+    end
+
+    it 'renders bold text inside an item' do
+      expect(to_html('* A **big** day')).to include('A <strong>big</strong> day')
+    end
+
+    it 'leaves no raw double stars in a realistic briefing' do
+      sample = <<~MD
+        **Austin Local News & Community**
+        * The Statesman memorialized eight notable Austin figures [1].
+        * A jury found him liable for $116 million [1].
+
+        **New Year's Eve & Local Weather**
+        * Austinites can choose from ten **free events** [3].
+      MD
+      html = to_html(sample)
+      expect(html).not_to include('**')
+      expect(html).not_to match(/<li[^>]*>\s*\*/)
+      expect(html).to include('Community</h3>').and include('Weather</h3>')
+    end
+
+    it 'escapes HTML in the model output' do
+      html = to_html('* <script>alert(1)</script> & more')
+      expect(html).not_to include('<script>')
+      expect(html).to include('&lt;script&gt;alert(1)&lt;/script&gt; &amp; more')
+    end
+
+    it 'puts plain lines in a paragraph' do
+      expect(to_html('Just a sentence.')).to include('<p').and include('Just a sentence.</p>')
+    end
+
+    it 'returns an empty string for empty input' do
+      expect(to_html('')).to eq('')
+    end
+  end
+
+  describe 'VERSION' do
+    let(:version) { run_js('console.log(JSON.stringify(VERSION));') }
+
+    it 'follows the v1.YYYYMMDD.N format' do
+      expect(version).to match(/\Av1\.\d{8}\.\d+\z/)
+    end
+  end
+
+  describe 'renderEmailHtml' do
+    let(:html) do
+      lines = ['[1] The Statesman <news@example.com> — "Morning & Evening" (Dec 31, 11:13 AM)']
+      run_js("console.log(JSON.stringify(renderEmailHtml('**Topic**\\n* Item [1]', #{lines.to_json})));")
+    end
+
+    it 'shows the summary and a Sources heading' do
+      expect(html).to include('Topic</h3>').and include('>Sources</h3>')
+    end
+
+    it 'escapes sender and subject so the address stays visible' do
+      expect(html).to include('The Statesman &lt;news@example.com&gt;')
+      expect(html).to include('Morning &amp; Evening')
+    end
+  end
+
+  describe 'briefing' do
+    let(:harness) do
+      <<~JS
+        const props = {};
+        globalThis.PropertiesService = {
+          getScriptProperties: () => ({
+            getProperty: k => (k === 'GEMINI_KEY' ? 'test-key' : (props[k] || null)),
+            setProperty: (k, v) => { props[k] = v; },
+          }),
+        };
+        const message = {
+          getDate: () => new Date(),
+          getFrom: () => 'The Statesman <news@example.com>',
+          getSubject: () => 'Morning briefing',
+          getPlainBody: () => 'Body text',
+        };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [message] }] };
+        const fetchCalls = [];
+        function fetchReturning(code, text) {
+          globalThis.UrlFetchApp = { fetch: (url, options) => {
+            fetchCalls.push({ url, options });
+            return {
+              getResponseCode: () => code,
+              getContentText: () => JSON.stringify(
+                { candidates: [{ content: { parts: [{ text }] } }] }),
+            };
+          } };
+        }
+      JS
+    end
+
+    it 'sends a plain body and an HTML body on success' do
+      result = run_js(<<~JS)
+        #{harness}
+        fetchReturning(200, '**Topic**\\n* Item one [1].');
+        briefing();
+        console.log(JSON.stringify({ sent, props }));
+      JS
+      recipient, subject, body, options = result['sent'].first
+      expect(recipient).to eq('me@example.com')
+      expect(subject).to eq('👦📰 Extry, extry! News digest for Dec 31, 11:13 AM')
+      expect(body).to include('**Topic**')
+      expect(options['htmlBody']).to include('Topic</h3>').and include('Item one [1].</li>')
+      expect(result['props']).to have_key('LAST_RUN')
+    end
+
+    it 'sends the API key in a header and keeps it out of the URL' do
+      result = run_js(<<~JS)
+        #{harness}
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify(fetchCalls));
+      JS
+      url = result.first['url']
+      headers = result.first['options']['headers']
+      expect(url).to start_with('https://generativelanguage.googleapis.com/')
+      expect(url).not_to include('key=')
+      expect(url).not_to include('test-key')
+      expect(headers).to eq('x-goog-api-key' => 'test-key')
+    end
+
+    it 'ends both bodies with the script version and the project link' do
+      result = run_js(<<~JS)
+        #{harness}
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify({ sent, version: VERSION, url: CONFIG.footerUrl }));
+      JS
+      _recipient, _subject, body, options = result['sent'].first
+      url = result['url']
+      expect(url).to eq('https://github.com/hugesuccessllc/extry-extry')
+      expect(body).to end_with("extry-extry #{result['version']}\n#{url}")
+      expect(options['htmlBody']).to include("extry-extry #{result['version']} &middot; ")
+      expect(options['htmlBody']).to include(%(<a href="#{url}"))
+      expect(options['htmlBody']).to match(%r{github\.com/hugesuccessllc/extry-extry</a></div>\n</div>\z})
+    end
+
+    it 'keeps links out of the summary section' do
+      result = run_js(<<~JS)
+        #{harness}
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify(sent));
+      JS
+      html = result.first[3]['htmlBody']
+      summary_part = html[0...html.index('Sources</h3>')]
+      expect(summary_part).not_to include('<a ')
+    end
+
+    def expect_silent_run(result)
+      expect(result['sent']).to be_empty
+      expect(result['props']).to have_key('LAST_RUN')
+    end
+
+    it 'sends nothing when no thread matches, skips Gemini, and advances LAST_RUN' do
+      result = run_js(<<~JS)
+        #{harness}
+        globalThis.GmailApp = { search: () => [] };
+        globalThis.UrlFetchApp = { fetch: () => { throw new Error('Gemini was called'); } };
+        briefing();
+        console.log(JSON.stringify({ sent, props }));
+      JS
+      expect_silent_run(result)
+    end
+
+    it 'sends nothing when matching threads hold only old messages' do
+      result = run_js(<<~JS)
+        #{harness}
+        props.LAST_RUN = String(Date.now() + 60 * 1000);
+        globalThis.UrlFetchApp = { fetch: () => { throw new Error('Gemini was called'); } };
+        briefing();
+        console.log(JSON.stringify({ sent, props }));
+      JS
+      expect_silent_run(result)
+    end
+
+    it 'sends a plain failure notice and keeps LAST_RUN unchanged on a Gemini error' do
+      result = run_js(<<~JS)
+        #{harness}
+        fetchReturning(500, '');
+        briefing();
+        console.log(JSON.stringify({ sent, props }));
+      JS
+      expect(result['sent'].size).to eq(1)
+      expect(result['sent'].first.size).to eq(3)
+      expect(result['sent'].first[1]).to eq('Newsletter briefing failed')
+      expect(result['props']).not_to have_key('LAST_RUN')
+    end
+  end
+end

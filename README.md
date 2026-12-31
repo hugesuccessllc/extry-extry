@@ -110,7 +110,7 @@ The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` goes t
    - **Connect to an external service.** `UrlFetchApp` sends the newsletter text to the Gemini API. It requires `script.external_request` ([UrlFetchApp reference](https://developers.google.com/apps-script/reference/url-fetch/url-fetch-app)).
    - **Send email as you.** `MailApp` sends the briefing and the failure notice. It requires `script.send_mail` ([MailApp reference](https://developers.google.com/apps-script/reference/mail/mail-app)). Full Gmail access already includes sending, so this line adds no extra power.
    - **Allow this application to run when you are not present.** `ScriptApp` creates the three daily triggers. It requires `script.scriptapp` ([ScriptApp reference](https://developers.google.com/apps-script/reference/script/script-app)).
-4. Check your inbox for a briefing email. If the `newsletter` label has no mail from the last 12 hours, the script sends nothing. To force a test, label one newsletter by hand and run again.
+4. Check your inbox for a briefing email. If the `newsletter` label has no mail from the last 12 hours, the script sends nothing. To run a fresh test on mail you have already seen, open **Project Settings > Script Properties**, set `LAST_RUN` to `0`, save, and run `briefing` again. A value of `0` makes the run look back 12 hours, as it does on a first run. The script creates `LAST_RUN` during the first run, and every run that reaches the end moves it forward, including a run that finds no mail. You can also label one newsletter by hand and run again.
 5. Open **Executions** in the left sidebar to see the log of each run. Errors show there.
 
 ### Step 7: Create the schedule
@@ -146,7 +146,7 @@ Check a path before you commit it with `git check-ignore -v <path>`. The command
 
 ## Troubleshooting
 
-- **No briefing arrived.** Check that the `newsletter` label has mail since the last run. An empty window sends nothing by design.
+- **No briefing arrived.** A run sends nothing when the `newsletter` label has no mail since the last run, so an empty window is normal. If you expected mail, check the Gmail filter from Step 1. Then open **Executions** in the left sidebar. A run that did not happen, or that stopped with an error, shows there.
 - **A failure email arrived.** Gemini returned an error, such as a bad key, a bad model ID, or a billing problem. The script does not advance `LAST_RUN`, so the next run covers the same window. Read the cause in the Executions log.
 - **The failure email reports HTTP 404.** The `model` value does not match a current model. Copy the ID again from the [model list](https://ai.google.dev/gemini-api/docs/models).
 - **The permissions prompt keeps returning.** Run the function once from the editor and approve every item on the screen.
@@ -155,9 +155,12 @@ Check a path before you commit it with `git check-ignore -v <path>`. The command
 ## Maintenance
 
 - To add a newsletter, edit the **From** field of the Gmail filter.
-- To stop briefings, open **Triggers** and delete both triggers.
+- To stop briefings, open **Triggers** and delete all three triggers.
 - To change the times, edit `setupTriggers` in the script and run it again. It removes the old triggers before it creates new ones.
 - Check the Sources list in a briefing now and then. Confirm the filter still matches only newsletters.
+- When you change the script, bump `VERSION` at the top. Its format is `v1.YYYYMMDD.N`. Every digest ends with the version, so you can tell whether the copy pasted into Apps Script is current.
+- Every digest also ends with a small gray link to the project page. To change where it points, edit `footerUrl` in the `CONFIG` block.
+- To test the email formatting, run `rspec` in this folder. It needs Ruby, RSpec, and Node.js. The specs run the script from BUILD_SPEC.md with stubbed Google services, so they send no mail and call no API.
 
 ## Future work
 
