@@ -133,12 +133,16 @@ RSpec.describe 'Newsletter briefing script' do
           getPlainBody: () => 'Body text',
         };
         globalThis.GmailApp = { search: () => [{ getMessages: () => [message] }] };
+        const fetchCalls = [];
         function fetchReturning(code, text) {
-          globalThis.UrlFetchApp = { fetch: () => ({
-            getResponseCode: () => code,
-            getContentText: () => JSON.stringify(
-              { candidates: [{ content: { parts: [{ text }] } }] }),
-          }) };
+          globalThis.UrlFetchApp = { fetch: (url, options) => {
+            fetchCalls.push({ url, options });
+            return {
+              getResponseCode: () => code,
+              getContentText: () => JSON.stringify(
+                { candidates: [{ content: { parts: [{ text }] } }] }),
+            };
+          } };
         }
       JS
     end
@@ -156,6 +160,21 @@ RSpec.describe 'Newsletter briefing script' do
       expect(body).to include('**Topic**')
       expect(options['htmlBody']).to include('Topic</h3>').and include('Item one [1].</li>')
       expect(result['props']).to have_key('LAST_RUN')
+    end
+
+    it 'sends the API key in a header and keeps it out of the URL' do
+      result = run_js(<<~JS)
+        #{harness}
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify(fetchCalls));
+      JS
+      url = result.first['url']
+      headers = result.first['options']['headers']
+      expect(url).to start_with('https://generativelanguage.googleapis.com/')
+      expect(url).not_to include('key=')
+      expect(url).not_to include('test-key')
+      expect(headers).to eq('x-goog-api-key' => 'test-key')
     end
 
     it 'shows the script version at the end of both the plain and HTML bodies' do

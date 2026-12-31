@@ -44,7 +44,7 @@ Acceptance: a test newsletter appears under the `newsletter` label and not in th
 ```javascript
 // Bump this on every change. The digest footer shows it, so you can tell
 // which copy of the script is deployed. Format: v1.YYYYMMDD.N
-const VERSION = 'v1.20261231.0';
+const VERSION = 'v1.20261231.1';
 
 const CONFIG = {
   label: 'newsletter',
@@ -159,10 +159,11 @@ function briefing() {
     'Do not quote or summarize account, security, or login messages. ' +
     'Do not include links.\n' + corpus;
 
+  // Send the key in a header, not in the URL, so it stays out of logs and error text.
   const res = UrlFetchApp.fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${CONFIG.model}:generateContent` +
-    `?key=${props.getProperty('GEMINI_KEY')}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${CONFIG.model}:generateContent`,
     { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-goog-api-key': props.getProperty('GEMINI_KEY') },
       payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }) });
 
   if (res.getResponseCode() !== 200) {
