@@ -79,7 +79,7 @@ AI Studio creates a default project and a key when you first sign in ([API key d
 1. Open [script.google.com](https://script.google.com/) and click **New project**.
 2. Click the title **Untitled project** and rename it `Newsletter Briefing`.
 3. Delete the default code in `Code.gs`.
-4. Open [BUILD_SPEC.md](BUILD_SPEC.md), copy the JavaScript under **Step 4: Script**, and paste it into `Code.gs`.
+4. Open [src/Code.gs](src/Code.gs) on GitHub, copy the whole file, and paste it into `Code.gs`.
 5. The `CONFIG` block already sets `model: 'gemini-3.5-flash-lite'`, the lowest-cost model in the spec. Leave it as is. The ID comes from the [Gemini model list](https://ai.google.dev/gemini-api/docs/models). If Google retires the model, copy a current Flash-Lite ID from that page.
 6. Save with Ctrl+S.
 
@@ -161,7 +161,7 @@ Check a path before you commit it with `git check-ignore -v <path>`. The command
 - Check the Sources list in a briefing now and then. Confirm the filter still matches only newsletters.
 - When you change the script, bump `VERSION` at the top. Its format is `v1.YYYYMMDD.N`. Every digest ends with the version, so you can tell whether the copy pasted into Apps Script is current.
 - Every digest also ends with a small gray link to the project page. To change where it points, edit `footerUrl` in the `CONFIG` block.
-- To test the email formatting, run `rspec` in this folder. It needs Ruby, RSpec, and Node.js. The specs run the script from BUILD_SPEC.md with stubbed Google services, so they send no mail and call no API.
+- To test the email formatting, run `rspec` in this folder. It needs Ruby, RSpec, and Node.js. The specs run `src/Code.gs` with stubbed Google services, so they send no mail and call no API.
 
 ## Future work
 
