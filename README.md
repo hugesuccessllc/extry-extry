@@ -101,6 +101,10 @@ The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` goes t
 1. You are still on the Project Settings page. Click **Editor** in the left sidebar to go back to the code.
 2. In the bar above the code, find the **Run** button, the **Debug** button, and the dropdown next to them that shows a function name. Open that dropdown and choose `briefing`, then click **Run**. Ignore the blue **Deploy** button at the top right. The script runs from the editor and does not need a deployment.
 3. The first run asks for permissions. Review each one and approve it. The script reads Gmail, sends mail, and calls the Gemini API.
+
+   ![Google consent screen listing four permissions: Gmail, external service, send email, and run when not present](docs/script-permissions.png)
+
+   The Gmail line reads "Read, compose, send, and permanently delete all your email." That is wildly broad, and the script only reads mail. It is still the only way to give `GmailApp` access. Google's docs say every `GmailApp` method requires the full `https://mail.google.com/` scope, so the choice is all or nothing ([GmailApp reference](https://developers.google.com/apps-script/reference/gmail/gmail-app)).
 4. Check your inbox for a briefing email. If the `newsletter` label has no mail from the last 12 hours, the script sends nothing. To force a test, label one newsletter by hand and run again.
 5. Open **Executions** in the left sidebar to see the log of each run. Errors show there.
 
