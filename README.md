@@ -131,8 +131,8 @@ In the usual case you now have one project, **Default Gemini Project**, with two
 2. Delete only the older key. The key in Script Properties is the newer one. Deleting a key does not delete its project or its billing account.
 3. Optional: rename the project so it no longer says "Default." Google's docs say you rename it from the **Projects** view in AI Studio ([API key docs](https://ai.google.dev/gemini-api/docs/api-key#google-cloud-projects)).
    1. Open the [AI Studio Projects page](https://aistudio.google.com/projects).
-   2. In the row for **Default Gemini Project**, click the three-dot menu at the far right of the row.
-   3. Choose the rename option, change the name to `extry-extry`, and save.
+   2. In the row for **Default Gemini Project**, click the three-dot menu at the far right of the row, to the right of the billing account name (for example, **My Billing Account**).
+   3. Choose **Rename project**, change the name to `extry-extry`, and save.
 
    The project name is a label. No Google API uses it, and the project ID and number stay the same, so your key keeps working ([Resource Manager docs](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects)).
 
