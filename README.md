@@ -67,12 +67,12 @@ The next newsletter should appear under the `newsletter` label and not in the In
 
 ### Step 2: Get a Gemini API key
 
-AI Studio creates a default project and key when you first sign in ([API key docs](https://ai.google.dev/gemini-api/docs/api-key#google-cloud-projects)). You do not need a new project. Use the project that has billing, and replace its default key.
+AI Studio creates a default project and a key when you first sign in ([API key docs](https://ai.google.dev/gemini-api/docs/api-key#google-cloud-projects)). You will make one new key in the billed project now. You will remove the default key in Step 8, after the script works.
 
-1. Open the [AI Studio Projects page](https://aistudio.google.com/projects). Find the project whose **Billing Tier** column shows a paid tier, not Free. In a fresh account that is usually **Default Gemini Project**. If no project shows a paid tier, the billing steps above did not finish. Redo them on this page.
-2. Open [AI Studio API keys](https://aistudio.google.com/api-keys) and click **Create API key**. In the dialog, pick that same project and create the key.
+1. Open the [AI Studio Projects page](https://aistudio.google.com/projects). Find the project whose **Billing Tier** column shows a paid tier, not Free. In a fresh account that is usually **Default Gemini Project**. Write down its name. If no project shows a paid tier, the billing steps above did not finish. Redo them on this page.
+2. Open [AI Studio API keys](https://aistudio.google.com/api-keys) and click **Create API key**. In the dialog, pick the project from step 1 and create the key.
 3. Copy the new key and store it in your password manager. Do not paste it into chat, a file, a doc, or this repository.
-4. On the same API keys page, delete the key that came with the default project. Deleting a key does not delete its project or its billing account.
+4. Leave the default key in place for now.
 
 ### Step 3: Create the Apps Script project
 
@@ -110,6 +110,17 @@ The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` and `L
 2. Click the clock icon in the left sidebar, labeled **Triggers**. You should see three `briefing` triggers, near 6 a.m., 10 a.m., and 5 p.m.
 
 Apps Script runs time-based triggers within a window near the requested minute, not at the exact minute ([Apps Script triggers](https://developers.google.com/apps-script/guides/triggers)).
+
+### Step 8: Remove the default key (after Steps 6 and 7 pass)
+
+Do this only after a briefing arrives from the Step 6 test. Removing the default key before that leaves you with no working key to fall back on.
+
+1. Open the [AI Studio API keys](https://aistudio.google.com/api-keys) page.
+2. Find the key you did not create in Step 2. It sits under the default project. Choose **Delete** for that key only. The key in Script Properties is the one from Step 2, and it must stay.
+3. Optional: remove the default project. Only do this if the project you wrote down in Step 2 is a different project. If they are the same project, the new key lives there, so keep the project.
+4. To remove a project, open it in the [Google Cloud console](https://console.cloud.google.com/), go to **IAM & Admin > Settings**, and choose **Shut down**. Your billing account stays. Google keeps deleted projects for 30 days, and you can restore one in that time ([Resource Manager docs](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects)).
+
+If you want the default project gone, the clean way is to create a new project in Step 2 and set up billing on it there. Then the default project is never in use.
 
 ## Keep secrets out of the repository
 
