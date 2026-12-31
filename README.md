@@ -129,10 +129,12 @@ In the usual case you now have one project, **Default Gemini Project**, with two
 
 1. Open the [AI Studio API keys](https://aistudio.google.com/api-keys) page. You will see two keys. The older one is the default key. The newer one is the key from Step 2.
 2. Delete only the older key. The key in Script Properties is the newer one. Deleting a key does not delete its project or its billing account.
-3. Optional: rename the project so it no longer says "Default." Google says you can edit a project name at any time and that no Google API uses the name ([Resource Manager docs](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects)). The project ID and number stay the same, so your key keeps working.
-   1. Open [IAM & Admin Settings](https://console.cloud.google.com/iam-admin/settings) in the Google Cloud console.
-   2. Click the project picker at the top of the page and choose **Default Gemini Project**. If you have several projects, match the **Project id** shown in AI Studio's project details (the dialog with the **Remove project** button).
-   3. Change **Project name** to `extry-extry` and click **Save**.
+3. Optional: rename the project so it no longer says "Default." Google's docs say you rename it from the **Projects** view in AI Studio ([API key docs](https://ai.google.dev/gemini-api/docs/api-key#google-cloud-projects)).
+   1. Open the [AI Studio Projects page](https://aistudio.google.com/projects).
+   2. In the row for **Default Gemini Project**, click the three-dot menu at the far right of the row.
+   3. Choose the rename option, change the name to `extry-extry`, and save.
+
+   The project name is a label. No Google API uses it, and the project ID and number stay the same, so your key keeps working ([Resource Manager docs](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects)).
 
 ## Keep secrets out of the repository
 
