@@ -61,9 +61,12 @@ The next newsletter should appear under the `newsletter` label and not in the In
 
 ### Step 2: Get a Gemini API key
 
+AI Studio creates a default project and a key when you first sign in ([API key docs](https://ai.google.dev/gemini-api/docs/api-key#google-cloud-projects)). Make one key for the project you bill, and delete the default key so only one key is live.
+
 1. Complete the billing steps above so the project is on the Paid Tier.
-2. Open [AI Studio API keys](https://aistudio.google.com/api-keys) and copy the key for that project.
-3. Store the key in your password manager. Do not paste it into chat, a file, a doc, or this repository.
+2. Open [AI Studio API keys](https://aistudio.google.com/api-keys) and click **Create API key**. Choose the project you set up for billing.
+3. Copy the new key and store it in your password manager. Do not paste it into chat, a file, a doc, or this repository.
+4. On the same page, find the default key and delete it. Deleting a key does not delete its project or its billing account.
 
 ### Step 3: Create the Apps Script project
 
