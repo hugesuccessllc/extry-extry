@@ -26,7 +26,7 @@ An admin in the [Admin console](https://admin.google.com/) needs to check these 
 2. **Apps > Additional Google services > Google Cloud Platform**: set Service status to **ON**. AI Studio alone does not let users create projects or keys ([Control who uses Google Cloud](https://support.google.com/a/answer/9197205)).
 3. **Cloud Resource Manager API settings > Project Creation Settings**: turn on **Allow users to create projects** ([AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#admin-checklist)).
 4. If the domain removed the default **Project Creator** role, either grant that role to the user or create a project for them and have them import it into AI Studio ([AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#admin-checklist)).
-5. Check that no organization policy blocks `generativelanguage.googleapis.com` ([restricting services](https://cloud.google.com/organization-policy/restrict-services)).
+5. Check that no organization policy blocks `generativelanguage.googleapis.com` ([restricting services](https://docs.cloud.google.com/organization-policy/restrict-services)).
 
 A Workspace for Education account must belong to a user 18 or older ([AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#admin-checklist)).
 
