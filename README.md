@@ -98,10 +98,11 @@ The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` goes t
 
 ### Step 6: Test by hand
 
-1. Click `Code.gs` in the **Files** list on the left. In the bar above the code, find the **Run** button, the **Debug** button, and the dropdown next to them that shows a function name. Open that dropdown and choose `briefing`, then click **Run**. Ignore the blue **Deploy** button at the top right. The script runs from the editor and does not need a deployment.
-2. The first run asks for permissions. Review each one and approve it. The script reads Gmail, sends mail, and calls the Gemini API.
-3. Check your inbox for a briefing email. If the `newsletter` label has no mail from the last 12 hours, the script sends nothing. To force a test, label one newsletter by hand and run again.
-4. Open **Executions** in the left sidebar to see the log of each run. Errors show there.
+1. You are still on the Project Settings page. Click **Editor** in the left sidebar to go back to the code.
+2. In the bar above the code, find the **Run** button, the **Debug** button, and the dropdown next to them that shows a function name. Open that dropdown and choose `briefing`, then click **Run**. Ignore the blue **Deploy** button at the top right. The script runs from the editor and does not need a deployment.
+3. The first run asks for permissions. Review each one and approve it. The script reads Gmail, sends mail, and calls the Gemini API.
+4. Check your inbox for a briefing email. If the `newsletter` label has no mail from the last 12 hours, the script sends nothing. To force a test, label one newsletter by hand and run again.
+5. Open **Executions** in the left sidebar to see the log of each run. Errors show there.
 
 ### Step 7: Create the schedule
 
