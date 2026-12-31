@@ -149,10 +149,46 @@ RSpec.describe 'Newsletter briefing script' do
       JS
       recipient, subject, body, options = result['sent'].first
       expect(recipient).to eq('me@example.com')
-      expect(subject).to start_with('Newsletter briefing')
+      expect(subject).to eq('Extry, extry! News digest for Dec 31, 11:13 AM')
       expect(body).to include('**Topic**')
       expect(options['htmlBody']).to include('Topic</h3>').and include('Item one [1].</li>')
       expect(result['props']).to have_key('LAST_RUN')
+    end
+
+    let(:quiet_message) do
+      'No news is good news! Or, this script is broken! Tell your mail administrator!'
+    end
+
+    def expect_quiet_notice(result)
+      expect(result['sent'].size).to eq(1)
+      recipient, subject, body, options = result['sent'].first
+      expect(recipient).to eq('me@example.com')
+      expect(subject).to eq('Extry, extry! News digest for Dec 31, 11:13 AM')
+      expect(body).to include(quiet_message).and include('"newsletter" label')
+      expect(options).to be_nil
+      expect(result['props']).to have_key('LAST_RUN')
+    end
+
+    it 'sends the quiet notice when no thread matches and does not call Gemini' do
+      result = run_js(<<~JS)
+        #{harness}
+        globalThis.GmailApp = { search: () => [] };
+        globalThis.UrlFetchApp = { fetch: () => { throw new Error('Gemini was called'); } };
+        briefing();
+        console.log(JSON.stringify({ sent, props }));
+      JS
+      expect_quiet_notice(result)
+    end
+
+    it 'sends the quiet notice when matching threads hold only old messages' do
+      result = run_js(<<~JS)
+        #{harness}
+        props.LAST_RUN = String(Date.now() + 60 * 1000);
+        globalThis.UrlFetchApp = { fetch: () => { throw new Error('Gemini was called'); } };
+        briefing();
+        console.log(JSON.stringify({ sent, props }));
+      JS
+      expect_quiet_notice(result)
     end
 
     it 'sends a plain failure notice and keeps LAST_RUN unchanged on a Gemini error' do
