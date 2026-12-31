@@ -70,7 +70,7 @@ The next newsletter should appear under the `newsletter` label and not in the In
 AI Studio creates a default project and a key when you first sign in ([API key docs](https://ai.google.dev/gemini-api/docs/api-key#google-cloud-projects)). You will make one new key in the billed project now. You will remove the default key in Step 8, after the script works.
 
 1. Open the [AI Studio Projects page](https://aistudio.google.com/projects). Find the project whose **Billing Tier** column shows a paid tier, not Free. In a fresh account that is usually **Default Gemini Project**. Write down its name. If no project shows a paid tier, the billing steps above did not finish. Redo them on this page.
-2. Open [AI Studio API keys](https://aistudio.google.com/api-keys) and click **Create API key**. In the dialog, pick the project from step 1 and create the key.
+2. Open [AI Studio API keys](https://aistudio.google.com/api-keys) and click **Create API key**. In the dialog, pick the project from step 1. If the dialog asks for a key name, enter `extry-extry` so you can tell this key from the default one later. Create the key.
 3. Copy the new key and store it in your password manager. Do not paste it into chat, a file, a doc, or this repository.
 4. Leave the default key in place for now.
 
@@ -121,16 +121,18 @@ The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` goes t
 
 The script asks for minute 5 of each hour, but Google runs the trigger within 15 minutes either side of that minute, so a briefing can arrive a little before or after 6:05, 10:05, or 5:05 ([ClockTriggerBuilder reference](https://developers.google.com/apps-script/reference/script/clock-trigger-builder)). Google does not offer an exact time for a recurring trigger. The timing does not affect what the briefing contains, because each run covers all newsletters since the last successful run. To see when a run actually started, open **Executions** in the left sidebar.
 
-### Step 8: Remove the default key (after Steps 6 and 7 pass)
+### Step 8: Delete the old key and rename the project (after Steps 6 and 7 pass)
 
-Do this only after a briefing arrives from the Step 6 test. Removing the default key before that leaves you with no working key to fall back on.
+Do this only after a briefing arrives from the Step 6 test. Until then, the old key is your fallback.
 
-1. Open the [AI Studio API keys](https://aistudio.google.com/api-keys) page.
-2. Find the key you did not create in Step 2. It sits under the default project. Choose **Delete** for that key only. The key in Script Properties is the one from Step 2, and it must stay.
-3. Optional: remove the default project. Only do this if the project you wrote down in Step 2 is a different project. If they are the same project, the new key lives there, so keep the project.
-4. To remove a project, open it in the [Google Cloud console](https://console.cloud.google.com/), go to **IAM & Admin > Settings**, and choose **Shut down**. Your billing account stays. Google keeps deleted projects for 30 days, and you can restore one in that time ([Resource Manager docs](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects)).
+In the usual case you now have one project, **Default Gemini Project**, with two keys: the old default key and the key you made in Step 2. The project holds your billing and your new key, so keep it. Do not click **Remove project** in the project details. Removing the project deletes both keys.
 
-If you want the default project gone, the clean way is to create a new project in Step 2 and set up billing on it there. Then the default project is never in use.
+1. Open the [AI Studio API keys](https://aistudio.google.com/api-keys) page. You will see two keys. The older one is the default key. The newer one is the key from Step 2.
+2. Delete only the older key. The key in Script Properties is the newer one. Deleting a key does not delete its project or its billing account.
+3. Optional: rename the project so it no longer says "Default." Google says you can edit a project name at any time and that no Google API uses the name ([Resource Manager docs](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects)). The project ID and number stay the same, so your key keeps working.
+   1. Open [IAM & Admin Settings](https://console.cloud.google.com/iam-admin/settings) in the Google Cloud console.
+   2. Click the project picker at the top of the page and choose **Default Gemini Project**. If you have several projects, match the **Project id** shown in AI Studio's project details (the dialog with the **Remove project** button).
+   3. Change **Project name** to `extry-extry` and click **Save**.
 
 ## Keep secrets out of the repository
 
