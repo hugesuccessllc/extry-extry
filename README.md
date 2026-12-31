@@ -83,7 +83,7 @@ AI Studio creates a default project and a key when you first sign in ([API key d
 5. The `CONFIG` block already sets `model: 'gemini-3.5-flash-lite'`, the lowest-cost model in the spec. Leave it as is. The ID comes from the [Gemini model list](https://ai.google.dev/gemini-api/docs/models). If Google retires the model, copy a current Flash-Lite ID from that page.
 6. Save with Ctrl+S.
 
-The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` and `LAST_RUN` go there.
+The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` goes there.
 
 ### Step 4: Store the API key as a Script Property
 
@@ -91,7 +91,6 @@ The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` and `L
 2. Scroll to **Script Properties** and click **Add script property**.
 3. Name: `GEMINI_KEY`. Value: the key from Step 2.
 4. Click **Save script properties**.
-5. Leave `LAST_RUN` unset. The script sets it on the first run.
 
 ### Step 5: Set the time zone
 
