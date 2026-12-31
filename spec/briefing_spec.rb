@@ -149,7 +149,7 @@ RSpec.describe 'Newsletter briefing script' do
       JS
       recipient, subject, body, options = result['sent'].first
       expect(recipient).to eq('me@example.com')
-      expect(subject).to eq('Extry, extry! News digest for Dec 31, 11:13 AM')
+      expect(subject).to eq('👦📰 Extry, extry! News digest for Dec 31, 11:13 AM')
       expect(body).to include('**Topic**')
       expect(options['htmlBody']).to include('Topic</h3>').and include('Item one [1].</li>')
       expect(result['props']).to have_key('LAST_RUN')
@@ -163,7 +163,7 @@ RSpec.describe 'Newsletter briefing script' do
       expect(result['sent'].size).to eq(1)
       recipient, subject, body, options = result['sent'].first
       expect(recipient).to eq('me@example.com')
-      expect(subject).to eq('Extry, extry! News digest for Dec 31, 11:13 AM')
+      expect(subject).to eq('👦📰 Extry, extry! News digest for Dec 31, 11:13 AM')
       expect(body).to include(quiet_message).and include('"newsletter" label')
       expect(options).to be_nil
       expect(result['props']).to have_key('LAST_RUN')

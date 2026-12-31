@@ -125,7 +125,7 @@ function briefing() {
 
   const period = Utilities.formatDate(new Date(now),
     Session.getScriptTimeZone(), 'MMM d, h:mm a');
-  const subject = `Extry, extry! News digest for ${period}`;
+  const subject = `👦📰 Extry, extry! News digest for ${period}`;
 
   // Build the numbered source list from real metadata, not from model output.
   const sources = [];
