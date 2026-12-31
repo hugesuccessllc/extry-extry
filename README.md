@@ -155,7 +155,7 @@ Check a path before you commit it with `git check-ignore -v <path>`. The command
 ## Maintenance
 
 - To add a newsletter, edit the **From** field of the Gmail filter.
-- To stop briefings, open **Triggers** and delete both triggers.
+- To stop briefings, open **Triggers** and delete all three triggers.
 - To change the times, edit `setupTriggers` in the script and run it again. It removes the old triggers before it creates new ones.
 - Check the Sources list in a briefing now and then. Confirm the filter still matches only newsletters.
 - To test the email formatting, run `rspec` in this folder. It needs Ruby, RSpec, and Node.js. The specs run the script from BUILD_SPEC.md with stubbed Google services, so they send no mail and call no API.
