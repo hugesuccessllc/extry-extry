@@ -98,14 +98,14 @@ The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` goes t
 
 ### Step 6: Test by hand
 
-1. In the editor toolbar, choose `briefing` from the function menu and click **Run**.
+1. Click `Code.gs` in the **Files** list on the left. In the bar above the code, find the **Run** button, the **Debug** button, and the dropdown next to them that shows a function name. Open that dropdown and choose `briefing`, then click **Run**. Ignore the blue **Deploy** button at the top right. The script runs from the editor and does not need a deployment.
 2. The first run asks for permissions. Review each one and approve it. The script reads Gmail, sends mail, and calls the Gemini API.
 3. Check your inbox for a briefing email. If the `newsletter` label has no mail from the last 12 hours, the script sends nothing. To force a test, label one newsletter by hand and run again.
 4. Open **Executions** in the left sidebar to see the log of each run. Errors show there.
 
 ### Step 7: Create the schedule
 
-1. Choose `setupTriggers` from the function menu and click **Run**.
+1. In the same bar above the code, open the function dropdown, choose `setupTriggers`, and click **Run**.
 2. Click the clock icon in the left sidebar, labeled **Triggers**. You should see three `briefing` triggers, near 6 a.m., 10 a.m., and 5 p.m.
 
 Apps Script runs time-based triggers within a window near the requested minute, not at the exact minute ([Apps Script triggers](https://developers.google.com/apps-script/guides/triggers)).
