@@ -148,6 +148,7 @@ Check a path before you commit it with `git check-ignore -v <path>`. The command
 
 - **No briefing arrived.** A run sends nothing when the `newsletter` label has no mail since the last run, so an empty window is normal. If you expected mail, check the Gmail filter from Step 1. Then open **Executions** in the left sidebar. A run that did not happen, or that stopped with an error, shows there.
 - **A failure email arrived.** Gemini returned an error, such as a bad key, a bad model ID, or a billing problem. The script does not advance `LAST_RUN`, so the next run covers the same window. Read the cause in the Executions log.
+- **A "Newsletter briefing skipped" email arrived.** Gemini answered but returned no text, usually because it blocked the content. The script moves on, and the messages in that window are not summarized. The email gives the reason Gemini reported. Check Executions if it happens often.
 - **The failure email reports HTTP 404.** The `model` value does not match a current model. Copy the ID again from the [model list](https://ai.google.dev/gemini-api/docs/models).
 - **The permissions prompt keeps returning.** Run the function once from the editor and approve every item on the screen.
 - **AI Studio or project creation fails for a Workspace user.** Send your admin the admin steps above. The error messages and their fixes are listed in the [AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#project-creation-errors).
