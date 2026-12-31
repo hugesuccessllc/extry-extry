@@ -67,8 +67,6 @@ function escapeHtml(text) {
 // "* " bullets, and **bold** text. All text is escaped before any tag is added.
 function markdownToHtml(markdown) {
   const inline = text => escapeHtml(text)
-    .replace(/\*\*\[Time-Sensitive\]\*\*/g,
-      '<strong style="color:#b3261e">[Time-Sensitive]</strong>')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   const out = [];
   let inList = false;
@@ -152,8 +150,7 @@ function briefing() {
 
   const prompt =
     'Write a short briefing of these newsletter emails. Group related items by ' +
-    'topic. One or two sentences per item. Flag anything time-sensitive with ' +
-    '**[Time-Sensitive]** at the start of the item. ' +
+    'topic. One or two sentences per item. ' +
     'Cite each item with its bracketed number, like [3]. ' +
     'Start with the first topic heading and write no introduction. ' +
     'Write each topic heading on its own line as **Heading**. ' +

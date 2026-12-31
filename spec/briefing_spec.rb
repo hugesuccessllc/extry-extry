@@ -62,11 +62,6 @@ RSpec.describe 'Newsletter briefing script' do
       expect(to_html('* A **big** day')).to include('A <strong>big</strong> day')
     end
 
-    it 'colors the Time-Sensitive flag' do
-      html = to_html('* **[Time-Sensitive]** Fireworks tonight [3].')
-      expect(html).to include('color:#b3261e">[Time-Sensitive]</strong> Fireworks tonight [3].')
-    end
-
     it 'leaves no raw double stars in a realistic briefing' do
       sample = <<~MD
         **Austin Local News & Community**
@@ -74,7 +69,7 @@ RSpec.describe 'Newsletter briefing script' do
         * A jury found him liable for $116 million [1].
 
         **New Year's Eve & Local Weather**
-        * **[Time-Sensitive]** Austinites can choose from ten free events [3].
+        * Austinites can choose from ten **free events** [3].
       MD
       html = to_html(sample)
       expect(html).not_to include('**')
