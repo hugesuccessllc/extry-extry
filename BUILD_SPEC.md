@@ -58,6 +58,61 @@ function scrub(text) {
     .replace(/\b\d{6,8}\b/g, '[number removed]');
 }
 
+// Escape text so it is safe to place inside HTML.
+function escapeHtml(text) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// Turn the model's light Markdown into email HTML. It handles **Heading** lines,
+// "* " bullets, and **bold** text. All text is escaped before any tag is added.
+function markdownToHtml(markdown) {
+  const inline = text => escapeHtml(text)
+    .replace(/\*\*\[Time-Sensitive\]\*\*/g,
+      '<strong style="color:#b3261e">[Time-Sensitive]</strong>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  const out = [];
+  let inList = false;
+  const closeList = () => {
+    if (inList) { out.push('</ul>'); inList = false; }
+  };
+  markdown.split('\n').forEach(raw => {
+    const line = raw.trim();
+    const heading = line.match(/^\*\*([^*]+)\*\*$/);
+    const bullet = line.match(/^[*-]\s+(.*)$/);
+    if (!line) {
+      closeList();
+    } else if (heading) {
+      closeList();
+      out.push('<h3 style="margin:22px 0 6px;font-size:17px;color:#1a3d6d">' +
+        escapeHtml(heading[1]) + '</h3>');
+    } else if (bullet) {
+      if (!inList) {
+        out.push('<ul style="margin:0 0 8px;padding-left:22px">');
+        inList = true;
+      }
+      out.push('<li style="margin:0 0 6px">' + inline(bullet[1]) + '</li>');
+    } else {
+      closeList();
+      out.push('<p style="margin:0 0 10px">' + inline(line) + '</p>');
+    }
+  });
+  closeList();
+  return out.join('\n');
+}
+
+// Build the full HTML email: the summary, then the Sources list.
+function renderEmailHtml(summary, sourceLines) {
+  const sources = sourceLines
+    .map(line => '<div style="margin:2px 0">' + escapeHtml(line) + '</div>')
+    .join('\n');
+  return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;' +
+    'line-height:1.45;color:#202124;max-width:640px">\n' +
+    markdownToHtml(summary) + '\n' +
+    '<hr style="border:none;border-top:1px solid #dadce0;margin:22px 0 10px">\n' +
+    '<h3 style="margin:0 0 6px;font-size:14px;color:#5f6368">Sources</h3>\n' +
+    '<div style="font-size:13px;color:#5f6368">\n' + sources + '\n</div>\n</div>';
+}
+
 function briefing() {
   const props = PropertiesService.getScriptProperties();
   const now = Date.now();
@@ -87,8 +142,12 @@ function briefing() {
 
   const prompt =
     'Write a short briefing of these newsletter emails. Group related items by ' +
-    'topic. One or two sentences per item. Flag anything time-sensitive. ' +
+    'topic. One or two sentences per item. Flag anything time-sensitive with ' +
+    '**[Time-Sensitive]** at the start of the item. ' +
     'Cite each item with its bracketed number, like [3]. ' +
+    'Start with the first topic heading and write no introduction. ' +
+    'Write each topic heading on its own line as **Heading**. ' +
+    'Start each item on its own line with "* ". Use no other formatting. ' +
     'Do not quote or summarize account, security, or login messages. ' +
     'Do not include links.\n' + corpus;
 
@@ -108,17 +167,18 @@ function briefing() {
   const summary = JSON.parse(res.getContentText())
     .candidates[0].content.parts[0].text;
 
-  const sourceList = sources.map(s =>
+  const sourceLines = sources.map(s =>
     `[${s.n}] ${s.from} — "${s.subject}" (${Utilities.formatDate(
-      s.date, Session.getScriptTimeZone(), 'MMM d, h:mm a')})`
-  ).join('\n');
+      s.date, Session.getScriptTimeZone(), 'MMM d, h:mm a')})`);
 
-  const body = summary + '\n\nSources\n' + sourceList;
+  // The plain-text body is the fallback for mail clients that do not show HTML.
+  const body = summary + '\n\nSources\n' + sourceLines.join('\n');
   const period = Utilities.formatDate(new Date(now),
     Session.getScriptTimeZone(), 'MMM d, h:mm a');
 
   MailApp.sendEmail(CONFIG.recipient,
-    `Newsletter briefing — ${period}`, body);
+    `Newsletter briefing — ${period}`, body,
+    { htmlBody: renderEmailHtml(summary, sourceLines) });
 
   props.setProperty('LAST_RUN', String(now));
 }
@@ -155,6 +215,7 @@ Notes on the script:
 - Each briefing email arrives near 6:05 a.m., 10:05 a.m., and 5:05 p.m. Central.
 - The briefing groups items by topic and cites each with a bracketed number.
 - The Sources list gives the real sender and subject for every number cited.
+- The email renders topic headings, bullets, and bold text. No raw `**` or leading `*` characters show. A plain-text version is included for clients that do not show HTML.
 - No links or 6–8 digit numbers appear in the summary.
 - Account, login, or security mail is not in the corpus. Verify by checking that no such sender is in the filter.
 - If Gemini fails, the owner gets a failure email, and the next run covers the same window.
