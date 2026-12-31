@@ -138,12 +138,7 @@ function briefing() {
   }));
 
   if (sources.length === 0) {
-    // Say so, so a quiet inbox is not mistaken for a broken script.
-    const sinceText = Utilities.formatDate(new Date(sinceMs),
-      Session.getScriptTimeZone(), 'MMM d, h:mm a');
-    MailApp.sendEmail(CONFIG.recipient, subject,
-      'No news is good news! Or, this script is broken! Tell your mail administrator!\n\n' +
-      `Checked the "${CONFIG.label}" label for mail since ${sinceText} and found none.`);
+    // Nothing new: send nothing, skip Gemini, and move the window forward.
     props.setProperty('LAST_RUN', String(now));
     return;
   }
@@ -210,7 +205,7 @@ Notes on the script:
 
 1. Set the project timezone to America/Chicago.
 2. Select `briefing` and click **Run**. Approve the requested permissions after reviewing them.
-3. Check the inbox for a briefing. If the label has no recent mail, the script sends the "No news is good news!" message instead. To force a test, label one newsletter manually and run again.
+3. Check the inbox for a briefing. If the label has no recent mail, nothing is sent. To force a test, label one newsletter manually and run again.
 4. Run `setupTriggers` once. Confirm three triggers exist under Triggers (clock icon).
 
 ## Acceptance criteria
@@ -223,7 +218,7 @@ Notes on the script:
 - No links or 6–8 digit numbers appear in the summary.
 - Account, login, or security mail is not in the corpus. Verify by checking that no such sender is in the filter.
 - If Gemini fails, the owner gets a failure email, and the next run covers the same window.
-- If no newsletter arrived since the last run, the owner gets a short email that says "No news is good news! Or, this script is broken! Tell your mail administrator!" and names the label and the start of the window. Gemini is not called, and the next run starts from now.
+- If no newsletter arrived since the last run, nothing is sent and Gemini is not called. The next run starts from now.
 
 ## Out of scope
 
