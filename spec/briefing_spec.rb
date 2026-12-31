@@ -92,6 +92,14 @@ RSpec.describe 'Newsletter briefing script' do
     end
   end
 
+  describe 'VERSION' do
+    let(:version) { run_js('console.log(JSON.stringify(VERSION));') }
+
+    it 'follows the v1.YYYYMMDD.N format' do
+      expect(version).to match(/\Av1\.\d{8}\.\d+\z/)
+    end
+  end
+
   describe 'renderEmailHtml' do
     let(:html) do
       lines = ['[1] The Statesman <news@example.com> — "Morning & Evening" (Dec 31, 11:13 AM)']
@@ -148,6 +156,18 @@ RSpec.describe 'Newsletter briefing script' do
       expect(body).to include('**Topic**')
       expect(options['htmlBody']).to include('Topic</h3>').and include('Item one [1].</li>')
       expect(result['props']).to have_key('LAST_RUN')
+    end
+
+    it 'shows the script version at the end of both the plain and HTML bodies' do
+      result = run_js(<<~JS)
+        #{harness}
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify({ sent, version: VERSION }));
+      JS
+      _recipient, _subject, body, options = result['sent'].first
+      expect(body).to end_with("extry-extry #{result['version']}")
+      expect(options['htmlBody']).to include("extry-extry #{result['version']}</div>")
     end
 
     def expect_silent_run(result)

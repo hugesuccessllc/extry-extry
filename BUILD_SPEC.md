@@ -42,6 +42,10 @@ Acceptance: a test newsletter appears under the `newsletter` label and not in th
 ## Step 4: Script
 
 ```javascript
+// Bump this on every change. The digest footer shows it, so you can tell
+// which copy of the script is deployed. Format: v1.YYYYMMDD.N
+const VERSION = 'v1.20261231.0';
+
 const CONFIG = {
   label: 'newsletter',
   maxThreads: 60,              // cap per briefing
@@ -108,7 +112,9 @@ function renderEmailHtml(summary, sourceLines) {
     markdownToHtml(summary) + '\n' +
     '<hr style="border:none;border-top:1px solid #dadce0;margin:22px 0 10px">\n' +
     '<h3 style="margin:0 0 6px;font-size:14px;color:#5f6368">Sources</h3>\n' +
-    '<div style="font-size:13px;color:#5f6368">\n' + sources + '\n</div>\n</div>';
+    '<div style="font-size:13px;color:#5f6368">\n' + sources + '\n</div>\n' +
+    '<div style="margin-top:16px;font-size:12px;color:#9aa0a6">extry-extry ' +
+    VERSION + '</div>\n</div>';
 }
 
 function briefing() {
@@ -174,7 +180,8 @@ function briefing() {
       s.date, Session.getScriptTimeZone(), 'MMM d, h:mm a')})`);
 
   // The plain-text body is the fallback for mail clients that do not show HTML.
-  const body = summary + '\n\nSources\n' + sourceLines.join('\n');
+  const body = summary + '\n\nSources\n' + sourceLines.join('\n') +
+    '\n\nextry-extry ' + VERSION;
 
   MailApp.sendEmail(CONFIG.recipient, subject, body,
     { htmlBody: renderEmailHtml(summary, sourceLines) });
