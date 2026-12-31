@@ -6,7 +6,7 @@ A Google AI project to filter and summarize newsletters.
 
 [Google AI Studio](https://aistudio.google.com/) is Google's browser console for Gemini models. You test prompts there, create Gemini API keys, and manage the billing behind them. Each key belongs to a Google Cloud project, and AI Studio creates one project and one key for new users by default ([billing guide](https://ai.google.dev/gemini-api/docs/billing)).
 
-extry-extry sends you a briefing email at 6:05 a.m., 10:05 a.m., and 5:05 p.m. Central. Gmail filters move your newsletters under a label. An Apps Script reads that label, sends the new mail to the Gemini API for a summary, and emails you the result. Each item names its sender and subject line. The full design is in [BUILD_SPEC.md](BUILD_SPEC.md).
+extry-extry sends you a briefing email three times a day, at about 6:05 a.m., 10:05 a.m., and 5:05 p.m. Central. Google runs each trigger within about 15 minutes of the target. Gmail filters move your newsletters under a label. An Apps Script reads that label, sends the new mail to the Gemini API for a summary, and emails you the result. Each item names its sender and subject line. The full design is in [BUILD_SPEC.md](BUILD_SPEC.md).
 
 ## Billing for Google Workspace accounts
 
@@ -94,7 +94,7 @@ The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` goes t
 
 ### Step 5: Set the time zone
 
-1. In **Project Settings**, find **Time zone** and choose `America/Chicago`. The triggers use this setting to decide when 6:05 a.m., 10:05 a.m., and 5:05 p.m. happen.
+1. In **Project Settings**, find **Time zone** and choose `America/Chicago`. The triggers use this setting to decide when the 6 a.m., 10 a.m., and 5 p.m. hours happen.
 
 ### Step 6: Test by hand
 
@@ -116,9 +116,10 @@ The model is set in `CONFIG`, not in Script Properties. Only `GEMINI_KEY` goes t
 ### Step 7: Create the schedule
 
 1. In the same bar above the code, open the function dropdown, choose `setupTriggers`, and click **Run**.
-2. Click the clock icon in the left sidebar, labeled **Triggers**. You should see three `briefing` triggers, near 6 a.m., 10 a.m., and 5 p.m.
+2. Click the clock icon in the left sidebar, labeled **Triggers**. You should see three `briefing` triggers. The overview list does not show their times.
+3. Click into each trigger to see its time. Google shows an hour window, not a minute. Expect "6am to 7am," "10am to 11am," and "5pm to 6pm," all in the America/Chicago time zone you set in Step 5.
 
-Apps Script runs time-based triggers within a window near the requested minute, not at the exact minute ([Apps Script triggers](https://developers.google.com/apps-script/guides/triggers)).
+The script asks for minute 5 of each hour, but Google runs the trigger within 15 minutes either side of that minute, so a briefing can arrive a little before or after 6:05, 10:05, or 5:05 ([ClockTriggerBuilder reference](https://developers.google.com/apps-script/reference/script/clock-trigger-builder)). Google does not offer an exact time for a recurring trigger. The timing does not affect what the briefing contains, because each run covers all newsletters since the last successful run. To see when a run actually started, open **Executions** in the left sidebar.
 
 ### Step 8: Remove the default key (after Steps 6 and 7 pass)
 
