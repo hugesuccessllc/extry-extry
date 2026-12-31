@@ -124,3 +124,7 @@ Check a path before you commit it with `git check-ignore -v <path>`. The command
 - To stop briefings, open **Triggers** and delete both triggers.
 - To change the times, edit `setupTriggers` in the script and run it again. It removes the old triggers before it creates new ones.
 - Check the Sources list in a briefing now and then. Confirm the filter still matches only newsletters.
+
+## Future work
+
+- [Test plan for a higher-cost model](docs/model-upgrade-test-plan.md): compare Flash-Lite with a Flash or Hydrogen model before you change the default.
