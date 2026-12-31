@@ -2,15 +2,15 @@
 
 ## Goal
 
-Newsletters are routed out of the inbox by Gmail filters. A script runs twice a day, reads the newsletters that arrived since the last run, summarizes them with the Gemini API, and emails one briefing to the account owner. Each item in the briefing names its source sender and email subject.
+Newsletters are routed out of the inbox by Gmail filters. A script runs three times a day, reads the newsletters that arrived since the last run, summarizes them with the Gemini API, and emails one briefing to the account owner. Each item in the briefing names its source sender and email subject.
 
-Schedule: 8:05 a.m. and 5:05 p.m. America/Chicago, every day.
+Schedule: 6:05 a.m. (overnight news), 10:05 a.m. (that day's news), and 5:05 p.m. (stragglers), America/Chicago, every day.
 
 ## Components
 
 1. Gmail filter: applies the `newsletter` label and skips the inbox.
 2. Apps Script project: reads the label, builds the corpus, calls Gemini, emails the briefing.
-3. Two time-driven triggers: one near 8:05 a.m., one near 5:05 p.m.
+3. Three time-driven triggers: near 6:05 a.m., 10:05 a.m., and 5:05 p.m.
 4. Gemini API key from a billed Google Cloud project.
 
 ## Step 1: Gmail label and filter (account owner)
@@ -129,10 +129,11 @@ function setupTriggers() {
   ScriptApp.getProjectTriggers().forEach(t => {
     if (t.getHandlerFunction() === 'briefing') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('briefing').timeBased().everyDays(1)
-    .atHour(8).nearMinute(5).create();
-  ScriptApp.newTrigger('briefing').timeBased().everyDays(1)
-    .atHour(17).nearMinute(5).create();
+  // 6:05 a.m.: overnight news. 10:05 a.m.: that day's news. 5:05 p.m.: stragglers.
+  [6, 10, 17].forEach(hour => {
+    ScriptApp.newTrigger('briefing').timeBased().everyDays(1)
+      .atHour(hour).nearMinute(5).create();
+  });
 }
 ```
 
@@ -147,12 +148,12 @@ Notes on the script:
 1. Set the project timezone to America/Chicago.
 2. Select `briefing` and click **Run**. Approve the requested permissions after reviewing them.
 3. Check the inbox for a briefing. If the label has no recent mail, nothing is sent. To force a test, label one newsletter manually and run again.
-4. Run `setupTriggers` once. Confirm two triggers exist under Triggers (clock icon).
+4. Run `setupTriggers` once. Confirm three triggers exist under Triggers (clock icon).
 
 ## Acceptance criteria
 
 - Newsletter mail skips the Inbox and carries the `newsletter` label.
-- Each briefing email arrives near 8:05 a.m. and 5:05 p.m. Central.
+- Each briefing email arrives near 6:05 a.m., 10:05 a.m., and 5:05 p.m. Central.
 - The briefing groups items by topic and cites each with a bracketed number.
 - The Sources list gives the real sender and subject for every number cited.
 - No links or 6–8 digit numbers appear in the summary.

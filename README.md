@@ -6,7 +6,7 @@ A Google AI project to filter and summarize newsletters.
 
 [Google AI Studio](https://aistudio.google.com/) is Google's browser console for Gemini models. You test prompts there, create Gemini API keys, and manage the billing behind them. Each key belongs to a Google Cloud project, and AI Studio creates one project and one key for new users by default ([billing guide](https://ai.google.dev/gemini-api/docs/billing)).
 
-extry-extry sends you one briefing email at 8:05 a.m. and 5:05 p.m. Central. Gmail filters move your newsletters under a label. An Apps Script reads that label, sends the new mail to the Gemini API for a summary, and emails you the result. Each item names its sender and subject line. The full design is in [BUILD_SPEC.md](BUILD_SPEC.md).
+extry-extry sends you a briefing email at 6:05 a.m., 10:05 a.m., and 5:05 p.m. Central. Gmail filters move your newsletters under a label. An Apps Script reads that label, sends the new mail to the Gemini API for a summary, and emails you the result. Each item names its sender and subject line. The full design is in [BUILD_SPEC.md](BUILD_SPEC.md).
 
 ## Billing for Google Workspace accounts
 
@@ -86,7 +86,7 @@ The spec also lists a `MODEL_NAME` Script Property. The script does not read it,
 
 ### Step 5: Set the time zone
 
-1. In **Project Settings**, find **Time zone** and choose `America/Chicago`. The triggers use this setting to decide when 8:05 a.m. and 5:05 p.m. happen.
+1. In **Project Settings**, find **Time zone** and choose `America/Chicago`. The triggers use this setting to decide when 6:05 a.m., 10:05 a.m., and 5:05 p.m. happen.
 
 ### Step 6: Test by hand
 
@@ -98,7 +98,7 @@ The spec also lists a `MODEL_NAME` Script Property. The script does not read it,
 ### Step 7: Create the schedule
 
 1. Choose `setupTriggers` from the function menu and click **Run**.
-2. Click the clock icon in the left sidebar, labeled **Triggers**. You should see two `briefing` triggers, one near 8 a.m. and one near 5 p.m.
+2. Click the clock icon in the left sidebar, labeled **Triggers**. You should see three `briefing` triggers, near 6 a.m., 10 a.m., and 5 p.m.
 
 Apps Script runs time-based triggers within a window near the requested minute, not at the exact minute ([Apps Script triggers](https://developers.google.com/apps-script/guides/triggers)).
 
