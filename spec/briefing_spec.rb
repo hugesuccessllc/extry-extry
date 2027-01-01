@@ -753,6 +753,39 @@ RSpec.describe 'Newsletter briefing script' do
       expect(result['body']).not_to include('[99]')
     end
 
+    it 'reduces sender addresses to a registrable domain, and the address in brackets wins' do
+      result = run_js(<<~JS)
+        console.log(JSON.stringify([senderDomain('a@news.bbc.co.uk'),
+          senderDomain('"ceo@big.com" <x@spam.net>'), senderDomain('Desk <c@mail.example.com>'),
+          senderDomain('plain@example.org')]));
+      JS
+      expect(result).to eq(['bbc.co.uk', 'spam.net', 'example.com', 'example.org'])
+    end
+
+    it 'keeps only integer message ids from the model' do
+      result = run_js(<<~JS)
+        #{harness}
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [message] }] };
+        globalThis.UrlFetchApp = { fetch: (url, options) => {
+          fetchCalls.push({ url, options });
+          const system = JSON.parse(options.payload).systemInstruction.parts[0].text;
+          const out = system.startsWith('You extract')
+            ? JSON.stringify([{ story: 'S https://evil.example/x', summary: 'S 555123',
+                msg_ids: [true, [1], 1.5, '1', 1] }])
+            : '**Topic**\\n* Item [1].';
+          return { getResponseCode: () => 200,
+            getContentText: () => JSON.stringify({ candidates: [{ content: { parts: [{ text: out }] } }] }) };
+        } };
+        props.LAST_RUN = String(Date.now() - 60000);
+        briefing();
+        const brief = JSON.parse(JSON.parse(fetchCalls[fetchCalls.length - 1].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify({ ids: brief[0].msg_ids, story: brief[0].story }));
+      JS
+      expect(result['ids']).to eq([1])
+      expect(result['story']).to eq('S [link removed]')
+    end
+
     it 'sends only scrubbed text to Gemini, and the body is data inside the JSON' do
       result = run_js(<<~JS)
         #{harness}

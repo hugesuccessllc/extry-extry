@@ -193,11 +193,16 @@ function parseStories(text, allowedIds) {
   try { parsed = JSON.parse(text); } catch (e) { return null; }
   if (!Array.isArray(parsed)) return null;
   const allowed = new Set(allowedIds);
+  // Ids must be integers, or digit strings. true, [2] and 1.5 do not count.
+  const asId = v => (typeof v === 'number' && Number.isInteger(v)) ||
+    (typeof v === 'string' && /^\d+$/.test(v)) ? Number(v) : null;
   return parsed
     .filter(s => s && typeof s.story === 'string' && typeof s.summary === 'string' &&
       Array.isArray(s.msg_ids))
-    .map(s => ({ story: s.story, summary: s.summary,
-      msg_ids: [...new Set(s.msg_ids.map(Number))].filter(id => allowed.has(id)) }))
+    // Scrub the model's own text too, so a link or long number it invents does not go
+    // back to Gemini in the next call.
+    .map(s => ({ story: scrub(s.story), summary: scrub(s.summary),
+      msg_ids: [...new Set(s.msg_ids.map(asId))].filter(id => id !== null && allowed.has(id)) }))
     .filter(s => s.msg_ids.length > 0);
 }
 
@@ -259,11 +264,17 @@ function coverStories(clusters, stories) {
   return clusters.concat(stories.filter(s => !s.msg_ids.some(id => covered.has(id))));
 }
 
-// The registrable part of a sender's address: example.com for news@mail.example.com.
+// The registrable part of a sender's address: example.com for news@mail.example.com,
+// and bbc.co.uk for news@news.bbc.co.uk. The address inside angle brackets wins over
+// any other @ in the display name.
 function senderDomain(from) {
-  const m = from.match(/@([^>\s]+)/);
-  const host = (m ? m[1] : from).toLowerCase().replace(/[>\s]/g, '');
-  return host.split('.').slice(-2).join('.');
+  const bracketed = from.match(/<[^>]*@([^>\s]+)>/);
+  const bare = from.match(/@([^>\s]+)/);
+  const host = (bracketed ? bracketed[1] : bare ? bare[1] : from).toLowerCase();
+  const labels = host.split('.');
+  const twoPartSuffix = labels.length >= 3 && labels[labels.length - 1].length === 2 &&
+    ['co', 'com', 'org', 'net', 'gov', 'ac', 'edu'].includes(labels[labels.length - 2]);
+  return labels.slice(twoPartSuffix ? -3 : -2).join('.');
 }
 
 function sendFailure(code) {
