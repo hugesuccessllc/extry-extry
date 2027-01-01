@@ -5,7 +5,7 @@ const VERSION = 'v1.20261231.3';
 const CONFIG = {
   label: 'newsletter',
   maxThreads: 60,              // cap per briefing
-  maxCharsPerEmail: 3000,      // cap per message body sent to the model
+  maxCharsPerEmail: 8000,      // cap per message body sent to the model, after cleaning
   maxCorpusChars: 60000,       // cap on the whole JSON sent to the model
   model: 'gemini-3.5-flash-lite', // lowest-cost model; see README for upgrade notes
   defaultLookbackHours: 12,    // used only on the first run
@@ -18,6 +18,36 @@ function scrub(text) {
   return text
     .replace(/https?:\/\/\S+/gi, '[link removed]')
     .replace(/\b\d{6,8}\b/g, '[number removed]');
+}
+
+// Footer, unsubscribe, and legal lines. Plain-text mail wraps paragraphs into short
+// lines, so a keyword alone is not enough. Each pattern needs footer wording, so a
+// story that mentions unsubscribing or a privacy policy is kept.
+const BOILERPLATE = [
+  // A line that starts with a footer link label, followed by nothing or a separator.
+  /^\W*((click|tap) here to |to )?(unsubscribe|manage (your )?((email|subscription) )?preferences|(update )?(your )?email preferences|view (this (email|newsletter) )?in (your )?browser|privacy policy)\s*($|[|·•:,.()\[\]<>-]|here\b|from (this|these|our)\b|https?:)/i,
+  /[|·•]\s*(unsubscribe|manage (your )?(email )?preferences|privacy policy)\b/i,
+  /\b(click|tap) here to unsubscribe\b|\bunsubscribe (here\b|from (this|these|our) (list|e-?mail|newsletter|mailing))/i,
+  /\byou( are|['’]re) receiving this (e-?mail|newsletter|message)\b/i,
+  /\ball rights reserved\s*($|[.|])/i,
+  /^[\s*|]*(copyright\s*)?©\s*(copyright\s*)?\d{4}/i,
+];
+const BOILERPLATE_MAX_LINE = 200;
+
+// True for a short footer line. URLs do not count toward the length, because
+// tracking links can make a footer line very long.
+function isBoilerplate(line) {
+  return line.replace(/https?:\/\/\S+/gi, '').length <= BOILERPLATE_MAX_LINE &&
+    BOILERPLATE.some(pattern => pattern.test(line));
+}
+
+// Remove footer lines before any cap is applied, so they cannot use up the budget.
+function cleanBody(text) {
+  return (text || '').split(/\r?\n/)
+    .filter(line => !isBoilerplate(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 // Escape text so it is safe to place inside HTML.
@@ -96,11 +126,19 @@ function briefing() {
   // another message. The id matches the source number.
   const sources = [];
   const messages = [];
+  const seen = new Set();
   threads.forEach(thread => thread.getMessages().forEach(msg => {
     if (msg.getDate().getTime() < sinceMs) return;
+    const body = cleanBody(msg.getPlainBody());
+    // Drop exact repeats: same sender, subject, and cleaned body. Two editions
+    // that share a subject have different bodies, so both are kept.
+    const key = [msg.getFrom(), msg.getSubject(), body].join('\n');
+    if (seen.has(key)) return;
+    seen.add(key);
     const n = messages.length + 1;
-    const item = { id: n, from: msg.getFrom(), subject: msg.getSubject(),
-                   body: scrub(msg.getPlainBody()).slice(0, CONFIG.maxCharsPerEmail) };
+    // Scrub every field the model sees, not only the body.
+    const item = { id: n, from: scrub(msg.getFrom()), subject: scrub(msg.getSubject()),
+                   body: scrub(body).slice(0, CONFIG.maxCharsPerEmail) };
     // Stop adding messages once the whole corpus would exceed the cap.
     if (JSON.stringify([...messages, item]).length > CONFIG.maxCorpusChars) return;
     messages.push(item);

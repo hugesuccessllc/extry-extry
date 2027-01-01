@@ -125,6 +125,50 @@ RSpec.describe 'Newsletter briefing script' do
     end
   end
 
+  describe 'cleanBody' do
+    def clean(text)
+      run_js("console.log(JSON.stringify(cleanBody(#{text.to_json})));")
+    end
+
+    it 'keeps wrapped story lines that mention footer words' do
+      story = [
+        'The FTC now requires that users can unsubscribe with one click.',
+        'Meta updated its privacy policy on Tuesday, drawing complaints',
+        'privacy policy changes will reach voters next month.',
+        'unsubscribe rates doubled after the redesign.',
+        'The mayor said all rights reserved for tenants would be restored.',
+        'The museum dropped the © symbol from its 2026 posters.'
+      ].join("\n")
+      expect(clean(story)).to eq(story)
+    end
+
+    it 'removes common footer lines' do
+      footer = [
+        'Unsubscribe',
+        'Unsubscribe <https://example.com/u>',
+        'To unsubscribe, click here.',
+        'If this is too much, click here to unsubscribe',
+        'Forward to a friend | Unsubscribe',
+        'Manage your email preferences',
+        'View this email in your browser',
+        'You’re receiving this email because you signed up.',
+        "You're receiving this newsletter as a member.",
+        'Privacy Policy | Terms',
+        'Copyright © 2026 Example Media',
+        'Example Media. All rights reserved.'
+      ]
+      expect(clean((['Story.'] + footer).join("\n"))).to eq('Story.')
+    end
+
+    it 'removes a footer line made long only by a tracking URL' do
+      expect(clean("Story.\nUnsubscribe: https://example.com/#{'a' * 300}")).to eq('Story.')
+    end
+
+    it 'handles CRLF line endings and collapses the blank lines left behind' do
+      expect(clean("One.\r\n\r\nUnsubscribe\r\n\r\n\r\nTwo.\r\n")).to eq("One.\n\nTwo.")
+    end
+  end
+
   describe 'renderEmailHtml' do
     let(:html) do
       lines = ['[1] The Statesman <news@example.com> — "Morning & Evening" (Dec 31, 11:13 AM)']
@@ -271,6 +315,104 @@ RSpec.describe 'Newsletter briefing script' do
                                 'subject' => 'Morning briefing', 'body' => 'Body text' }])
     end
 
+    it 'sends up to 8000 characters of each body and lists real metadata in Sources' do
+      result = run_js(<<~JS)
+        #{harness}
+        const item = { getDate: () => new Date(), getFrom: () => 'Desk 123456 <desk@example.com>',
+          getSubject: () => 'Code 12345678', getPlainBody: () => 'y'.repeat(9000) };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [item] }] };
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify({ length: sentMessages[0].body.length, mail: sent[0][2] }));
+      JS
+      expect(result['length']).to eq(8000)
+      expect(result['mail']).to include('[1] Desk 123456 <desk@example.com> — "Code 12345678"')
+    end
+
+    it 'removes footer lines before the per-message cap is applied' do
+      result = run_js(<<~JS)
+        #{harness}
+        const footer = 'Unsubscribe from this list\\nManage preferences\\nView in browser\\n'.repeat(20);
+        const item = { getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'Bridges', getPlainBody: () => footer + 'The bridge reopens Monday.' };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [item] }] };
+        CONFIG.maxCharsPerEmail = 40;
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify(sentMessages[0].body));
+      JS
+      expect(result).to eq('The bridge reopens Monday.')
+    end
+
+    it 'keeps a long story paragraph that mentions a privacy policy' do
+      result = run_js(<<~JS)
+        #{harness}
+        const story = 'The council debated a new privacy policy for city cameras. ' +
+          'Residents spoke for two hours before the vote was delayed to spring.';
+        const item = { getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'Cameras', getPlainBody: () => story + ' ' + 'x'.repeat(200) };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [item] }] };
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify(sentMessages[0].body));
+      JS
+      expect(result).to include('privacy policy for city cameras')
+    end
+
+    it 'scrubs links and long numbers from the sender and subject sent to the model' do
+      result = run_js(<<~JS)
+        #{harness}
+        const item = { getDate: () => new Date(), getFrom: () => 'Desk 123456 <desk@example.com>',
+          getSubject: () => 'Code 12345678 at https://example.com/x', getPlainBody: () => 'Body' };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [item] }] };
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify(sentMessages[0]));
+      JS
+      expect(result['from']).to eq('Desk [number removed] <desk@example.com>')
+      expect(result['subject']).to eq('Code [number removed] at [link removed]')
+    end
+
+    it 'collapses exact repeats from one sender into one item' do
+      result = run_js(<<~JS)
+        #{harness}
+        const item = { getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'Daily', getPlainBody: () => 'Same story.' };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [item, item, item] }] };
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify(sentMessages.length));
+      JS
+      expect(result).to eq(1)
+    end
+
+    it 'keeps two editions that share a sender and subject but differ in body' do
+      result = run_js(<<~JS)
+        #{harness}
+        const a = { getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'Daily', getPlainBody: () => 'Monday story.' };
+        const b = { getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'Daily', getPlainBody: () => 'Tuesday story.' };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [a, b] }] };
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify(sentMessages.length));
+      JS
+      expect(result).to eq(2)
+    end
+
     it 'sends a skip notice and advances LAST_RUN when Gemini returns no text' do
       result = run_js(<<~JS)
         #{harness}
@@ -305,9 +447,9 @@ RSpec.describe 'Newsletter briefing script' do
     it 'caps the corpus and sends only the messages that fit' do
       result = run_js(<<~JS)
         #{harness}
-        const big = { getDate: () => new Date(), getFrom: () => 'a@example.com',
-          getSubject: () => 'x'.repeat(200), getPlainBody: () => 'y'.repeat(5000) };
-        globalThis.GmailApp = { search: () => [{ getMessages: () => [big, big, big, big, big] }] };
+        const big = i => ({ getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'x'.repeat(200), getPlainBody: () => 'y'.repeat(5000) + i });
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [big(1), big(2), big(3), big(4), big(5)] }] };
         CONFIG.maxCorpusChars = 7000;
         fetchReturning(200, '**Topic**\\n* Item [1].');
         briefing();
