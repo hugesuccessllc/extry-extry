@@ -4,7 +4,7 @@ const VERSION = 'v1.20261231.3';
 
 const CONFIG = {
   label: 'newsletter',
-  maxThreads: 60,              // cap per briefing
+  maxThreads: 120,             // cap on threads read per briefing
   maxCharsPerEmail: 8000,      // cap per message body sent to the model, after cleaning
   maxCorpusChars: 60000,       // cap on the whole JSON sent to the model
   model: 'gemini-3.5-flash-lite', // lowest-cost model; see README for upgrade notes
@@ -90,14 +90,29 @@ function markdownToHtml(markdown) {
   return out.join('\n');
 }
 
-// Build the full HTML email: the summary, then the Sources list.
-function renderEmailHtml(summary, sourceLines) {
+// One line under the summary that counts what this briefing did not summarize.
+function briefingNote(seen, summarized, overBudget, duplicates, boilerplateOnly,
+  overThreadCap) {
+  const parts = ['Seen ' + seen + ' newsletters, summarized ' + summarized + '.'];
+  if (overBudget) {
+    parts.push(overBudget + ' did not fit this briefing and roll into the next one.');
+  }
+  if (duplicates) parts.push(duplicates + ' repeated messages merged.');
+  if (boilerplateOnly) parts.push(boilerplateOnly + ' had no text after cleaning.');
+  if (overThreadCap) parts.push(overThreadCap + ' threads beyond the thread cap were not read.');
+  return parts.join(' ');
+}
+
+// Build the full HTML email: the summary, the note, then the Sources list.
+function renderEmailHtml(summary, sourceLines, note) {
   const sources = sourceLines
     .map(line => '<div style="margin:2px 0">' + escapeHtml(line) + '</div>')
     .join('\n');
+  const noteHtml = note ? '<div style="margin:0 0 12px;font-size:13px;color:#5f6368">' +
+    escapeHtml(note) + '</div>\n' : '';
   return '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;' +
     'line-height:1.45;color:#202124;max-width:640px">\n' +
-    markdownToHtml(summary) + '\n' +
+    markdownToHtml(summary) + '\n' + noteHtml +
     '<hr style="border:none;border-top:1px solid #dadce0;margin:22px 0 10px">\n' +
     '<h3 style="margin:0 0 6px;font-size:14px;color:#5f6368">Sources</h3>\n' +
     '<div style="font-size:13px;color:#5f6368">\n' + sources + '\n</div>\n' +
@@ -114,18 +129,21 @@ function briefing() {
   const sinceMs = lastRun || now - CONFIG.defaultLookbackHours * 3600 * 1000;
   const since = Math.floor(sinceMs / 1000);
 
-  const threads = GmailApp.search(
-    `label:${CONFIG.label} after:${since}`, 0, CONFIG.maxThreads);
+  // One extra thread tells us whether the cap cut anything off.
+  const found = GmailApp.search(
+    `label:${CONFIG.label} after:${since}`, 0, CONFIG.maxThreads + 1);
+  const threads = found.slice(0, CONFIG.maxThreads);
+  const overThreadCap = found.length - threads.length;
 
   const period = Utilities.formatDate(new Date(now),
     Session.getScriptTimeZone(), 'MMM d, h:mm a');
   const subject = `👦📰 Extry, extry! News digest for ${period}`;
 
-  // Build the numbered source list from real metadata, not from model output.
-  // Each message goes to the model as one JSON object, so a body cannot pose as
-  // another message. The id matches the source number.
-  const sources = [];
-  const messages = [];
+  // Collect every message in the window. Exact repeats and messages with no text
+  // left after cleaning are counted, not sent.
+  const candidates = [];
+  let duplicates = 0;
+  let boilerplateOnly = 0;
   const seen = new Set();
   threads.forEach(thread => thread.getMessages().forEach(msg => {
     if (msg.getDate().getTime() < sinceMs) return;
@@ -133,24 +151,54 @@ function briefing() {
     // Drop exact repeats: same sender, subject, and cleaned body. Two editions
     // that share a subject have different bodies, so both are kept.
     const key = [msg.getFrom(), msg.getSubject(), body].join('\n');
-    if (seen.has(key)) return;
+    if (seen.has(key)) { duplicates++; return; }
     seen.add(key);
-    const n = messages.length + 1;
-    // Scrub every field the model sees, not only the body.
-    const item = { id: n, from: scrub(msg.getFrom()), subject: scrub(msg.getSubject()),
-                   body: scrub(body).slice(0, CONFIG.maxCharsPerEmail) };
-    // Stop adding messages once the whole corpus would exceed the cap.
-    if (JSON.stringify([...messages, item]).length > CONFIG.maxCorpusChars) return;
-    messages.push(item);
-    sources.push({ n, from: msg.getFrom(), subject: msg.getSubject(),
-                   date: msg.getDate() });
+    if (!body) { boilerplateOnly++; return; }
+    candidates.push({ msg, body });
   }));
 
-  if (sources.length === 0) {
-    // Nothing new: send nothing, skip Gemini, and move the window forward.
+  if (candidates.length === 0) {
+    // Nothing new to summarize: send nothing, skip Gemini, and move the window forward.
     props.setProperty('LAST_RUN', String(now));
     return;
   }
+
+  // Oldest first. A cut then leaves the newest mail for the next run.
+  candidates.sort((a, b) => a.msg.getDate().getTime() - b.msg.getDate().getTime());
+
+  // Build the numbered source list from real metadata, not from model output.
+  // Each message goes to the model as one JSON object, so a body cannot pose as
+  // another message. The id matches the source number.
+  const sources = [];
+  const messages = [];
+  let carryFromMs = null;
+  for (const { msg, body } of candidates) {
+    // Scrub every field the model sees, not only the body.
+    const item = { id: messages.length + 1, from: scrub(msg.getFrom()),
+                   subject: scrub(msg.getSubject()),
+                   body: scrub(body).slice(0, CONFIG.maxCharsPerEmail) };
+    // Stop at the first message that would push the corpus over the cap. It and
+    // everything after it roll into the next run.
+    if (JSON.stringify([...messages, item]).length > CONFIG.maxCorpusChars) {
+      carryFromMs = msg.getDate().getTime();
+      break;
+    }
+    messages.push(item);
+    sources.push({ n: item.id, from: msg.getFrom(), subject: msg.getSubject(),
+                   date: msg.getDate() });
+  }
+  if (messages.length === 0) {
+    // Unreachable with the current caps. Fail loudly rather than advance LAST_RUN.
+    MailApp.sendEmail(CONFIG.recipient, 'Newsletter briefing failed',
+      'The oldest newsletter alone is larger than maxCorpusChars. Nothing was sent.');
+    return;
+  }
+  const overBudget = candidates.length - messages.length;
+  // Move LAST_RUN to just before the first message that did not fit. With no carry,
+  // every message in the window was processed, so it moves to now.
+  const nextLastRun = carryFromMs === null ? now : carryFromMs - 1;
+  const note = briefingNote(candidates.length + duplicates + boilerplateOnly,
+    messages.length, overBudget, duplicates, boilerplateOnly, overThreadCap);
 
   // The rules go in the system instruction. The messages go in the user turn as JSON.
   const systemInstruction =
@@ -195,7 +243,7 @@ function briefing() {
     MailApp.sendEmail(CONFIG.recipient, 'Newsletter briefing skipped',
       'Gemini returned no briefing for this window (' + reason + '). ' +
       'The messages in it were not summarized. The next run starts after them.');
-    props.setProperty('LAST_RUN', String(now));
+    props.setProperty('LAST_RUN', String(nextLastRun));
     return;
   }
   const summary = text;
@@ -205,13 +253,13 @@ function briefing() {
       s.date, Session.getScriptTimeZone(), 'MMM d, h:mm a')})`);
 
   // The plain-text body is the fallback for mail clients that do not show HTML.
-  const body = summary + '\n\nSources\n' + sourceLines.join('\n') +
+  const body = summary + '\n\n' + note + '\n\nSources\n' + sourceLines.join('\n') +
     '\n\nextry-extry ' + VERSION + '\n' + CONFIG.footerUrl;
 
   MailApp.sendEmail(CONFIG.recipient, subject, body,
-    { htmlBody: renderEmailHtml(summary, sourceLines) });
+    { htmlBody: renderEmailHtml(summary, sourceLines, note) });
 
-  props.setProperty('LAST_RUN', String(now));
+  props.setProperty('LAST_RUN', String(nextLastRun));
 }
 
 function setupTriggers() {
