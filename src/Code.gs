@@ -10,6 +10,7 @@ const CONFIG = {
   maxStories: 10,              // stories in the final briefing
   maxCalls: 8,                 // safety cap on Gemini calls per run, including retries
   timeBudgetMs: 270000,        // 4.5 minutes. Apps Script stops a run at 6 minutes.
+  briefAllowanceMs: 60000,     // time kept back for the briefing call when deciding to merge
   model: 'gemini-3.5-flash-lite', // lowest-cost model; see README for upgrade notes
   defaultLookbackHours: 12,    // used only on the first run
   recipient: Session.getActiveUser().getEmail(),
@@ -289,8 +290,9 @@ function briefing() {
   const key = props.getProperty('GEMINI_KEY');
   const start = Date.now();
   const now = start;
-  // True once the run has used its time budget. Apps Script kills a run at six minutes.
-  const timeUp = () => Date.now() - start > CONFIG.timeBudgetMs;
+  // True once the run has used its time budget, less any allowance for the calls still
+  // to come. Apps Script kills a run at six minutes.
+  const timeUp = (allowanceMs = 0) => Date.now() - start > CONFIG.timeBudgetMs - allowanceMs;
   // Timing for each phase goes to Executions, so the budget can be tuned.
   const mark = label => Logger.log(label + ' ' + (Date.now() - start) + ' ms');
   const lastRun = Number(props.getProperty('LAST_RUN') || 0);
@@ -393,6 +395,9 @@ function briefing() {
   if (processed === 0) {
     if (timeUp()) {
       // Out of time before any chunk ran. Nothing was sent, so nothing is reported.
+      // The log line is the only trace, so a run that keeps timing out shows in Executions.
+      Logger.log('Out of time before the first extract call. ' + candidates.length +
+        ' messages carried to the next run.');
       props.setProperty('LAST_RUN', String(nextLastRun));
       return;
     }
@@ -412,10 +417,11 @@ function briefing() {
     return;
   }
 
-  // Merge stories about the same event. Only runs with two or more stories need it, and
-  // a run out of time skips it, so each story goes to the briefing as its own cluster.
+  // Merge stories about the same event. Only runs with two or more stories need it. A run
+  // that is close to the budget skips it, keeping a minute for the briefing call, so each
+  // story goes to the briefing as its own cluster.
   let clusters = stories;
-  if (stories.length >= 2 && !timeUp()) {
+  if (stories.length >= 2 && !timeUp(CONFIG.briefAllowanceMs)) {
     const merged = clusterStories(key, stories, budget);
     if (merged.status === 'http') { sendFailure(merged.code); return; }
     clusters = coverStories(merged.clusters, stories);
