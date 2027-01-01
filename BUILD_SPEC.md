@@ -60,7 +60,7 @@ Notes on the script:
 
 - Newsletter mail skips the Inbox and carries the `newsletter` label.
 - Each briefing email arrives near 6:05 a.m., 10:05 a.m., and 5:05 p.m. Central.
-- The briefing groups items by topic and cites each with a bracketed number.
+- The briefing leads with the stories covered by the most distinct sources, then groups the rest by topic, and cites each with a bracketed number.
 - The Sources list gives the real sender and subject for every number cited.
 - The email ends with a small gray footer that shows the script version and a link to the project page, set by `CONFIG.footerUrl`. The summary itself still contains no links.
 - The email renders topic headings, bullets, and bold text. No raw `**` or leading `*` characters show. A plain-text version is included for clients that do not show HTML.
@@ -68,12 +68,14 @@ Notes on the script:
 - Account, login, or security mail is not in the corpus. Verify by checking that no such sender is in the filter.
 - If Gemini fails, the owner gets a failure email, and the next run covers the same window.
 - If no newsletter arrived since the last run, nothing is sent and Gemini is not called. The next run starts from now.
+- No newsletter in the window is dropped silently. Skipped counts appear in the footer.
+- Each run finishes within the Apps Script time limit.
 
 ## Out of scope
 
 - Slack or any other posting.
 - Multiple users. Each user repeats this spec in their own account.
-- Campaign or work mailboxes.
+- Campaign accounts: mailboxes that belong to a campaign or company. Newsletters from other people's campaigns are in scope.
 - Paid-subscription content beyond what the newsletter itself sends.
 
 ## Maintenance
