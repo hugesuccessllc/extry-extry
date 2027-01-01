@@ -18,7 +18,8 @@ RSpec.describe 'Newsletter briefing script' do
       getScriptTimeZone: () => 'America/Chicago',
     };
     globalThis.Utilities = { formatDate: () => 'Dec 31, 11:13 AM' };
-    globalThis.Logger = { log: () => {} };
+    globalThis.logLines = [];
+    globalThis.Logger = { log: m => logLines.push(String(m)) };
     globalThis.MailApp = { sendEmail: (...args) => sent.push(args) };
   JS
 
@@ -427,7 +428,7 @@ RSpec.describe 'Newsletter briefing script' do
       expect(result).to eq(2)
     end
 
-    it 'sends a skip notice and advances LAST_RUN when Gemini returns no text' do
+    it 'logs the reason, sends nothing, and advances LAST_RUN when Gemini returns no text' do
       result = run_js(<<~JS)
         #{harness}
         globalThis.UrlFetchApp = { fetch: () => ({
@@ -435,15 +436,14 @@ RSpec.describe 'Newsletter briefing script' do
           getContentText: () => JSON.stringify({ promptFeedback: { blockReason: 'SAFETY' } }),
         }) };
         briefing();
-        console.log(JSON.stringify({ sent, props }));
+        console.log(JSON.stringify({ sent, props, logs: logLines }));
       JS
-      expect(result['sent'].size).to eq(1)
-      expect(result['sent'].first[1]).to eq('Newsletter briefing skipped')
-      expect(result['sent'].first[2]).to include('SAFETY')
+      expect(result['sent']).to be_empty
+      expect(result['logs']).to include(a_string_including('SAFETY'))
       expect(result['props']).to have_key('LAST_RUN')
     end
 
-    it 'sends a skip notice when the reply has candidates but no text' do
+    it 'logs the reason, sends nothing, when the reply has candidates but no text' do
       result = run_js(<<~JS)
         #{harness}
         globalThis.UrlFetchApp = { fetch: () => ({
@@ -451,10 +451,10 @@ RSpec.describe 'Newsletter briefing script' do
           getContentText: () => JSON.stringify({ candidates: [{ finishReason: 'OTHER' }] }),
         }) };
         briefing();
-        console.log(JSON.stringify({ sent, props }));
+        console.log(JSON.stringify({ sent, props, logs: logLines }));
       JS
-      expect(result['sent'].first[1]).to eq('Newsletter briefing skipped')
-      expect(result['sent'].first[2]).to include('OTHER')
+      expect(result['sent']).to be_empty
+      expect(result['logs']).to include(a_string_including('OTHER'))
       expect(result['props']).to have_key('LAST_RUN')
     end
 
@@ -529,9 +529,10 @@ RSpec.describe 'Newsletter briefing script' do
         props.LAST_RUN = String(base - 60000);
         fetchReturning(200, '');
         briefing();
-        console.log(JSON.stringify({ lastRun: props.LAST_RUN, subject: sent[0][1] }));
+        console.log(JSON.stringify({ lastRun: props.LAST_RUN, sent: sent.length, logs: logLines }));
       JS
-      expect(result['subject']).to eq('Newsletter briefing skipped')
+      expect(result['sent']).to eq(0)
+      expect(result['logs']).to include(a_string_including('no text returned'))
       expect(result['lastRun']).to eq(String(1_700_000_000_000 + 2000 - 1))
     end
 
@@ -718,17 +719,18 @@ RSpec.describe 'Newsletter briefing script' do
       expect(result['lastRun']).to eq(String(1_700_000_000_000 + 2000 - 1))
     end
 
-    it 'sends a failure notice and keeps LAST_RUN when the first chunk is malformed twice' do
+    it 'logs locally, sends nothing, and keeps LAST_RUN when the first chunk is malformed twice' do
       result = run_js(<<~JS)
         #{harness}
         globalThis.GmailApp = { search: () => [{ getMessages: () => [message] }] };
         globalThis.UrlFetchApp = { fetch: () => ({ getResponseCode: () => 200,
           getContentText: () => JSON.stringify({ candidates: [{ content: { parts: [{ text: 'not json' }] } }] }) }) };
         briefing();
-        console.log(JSON.stringify({ sent, props }));
+        console.log(JSON.stringify({ sent, props, logs: logLines }));
       JS
-      expect(result['sent'].first[1]).to eq('Newsletter briefing failed')
+      expect(result['sent']).to be_empty
       expect(result['props']).not_to have_key('LAST_RUN')
+      expect(result['logs']).to include(a_string_including('Gemini gave no readable story list'))
     end
 
     it 'drops story ids that name no message in the chunk' do
@@ -942,16 +944,15 @@ RSpec.describe 'Newsletter briefing script' do
       expect(result['alerts']).to eq(1)
     end
 
-    it 'sends a plain failure notice and keeps LAST_RUN unchanged on a Gemini error' do
+    it 'logs the HTTP error, sends nothing, and keeps LAST_RUN unchanged on a Gemini error' do
       result = run_js(<<~JS)
         #{harness}
         fetchReturning(500, '');
         briefing();
-        console.log(JSON.stringify({ sent, props }));
+        console.log(JSON.stringify({ sent, props, logs: logLines }));
       JS
-      expect(result['sent'].size).to eq(1)
-      expect(result['sent'].first.size).to eq(3)
-      expect(result['sent'].first[1]).to eq('Newsletter briefing failed')
+      expect(result['sent']).to be_empty
+      expect(result['logs']).to include(a_string_including('HTTP 500'))
       expect(result['props']).not_to have_key('LAST_RUN')
     end
   end
