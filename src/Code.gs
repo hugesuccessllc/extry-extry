@@ -281,22 +281,21 @@ function senderDomain(from) {
 }
 
 // Fixed text, written once here so it still goes out when Gemini is the part that is broken.
-const EMPTY_ALERT_SUBJECT = '📯 Extry, extry! Not a peep from the newsboys in a full day';
+const EMPTY_ALERT_SUBJECT = 'Extra! Extra! Not a peep from the newsies in a full day';
 const EMPTY_ALERT_BODY = [
-  'Hark, good reader! Three times the newsboys should have come hollering up your stoop, ' +
-  'and three times the sack came home as empty as a Sunday pocket. ' +
-  '24 hours have passed with no news under your door.',
+  'Hey, Mister! Three times the papers should have come rollin\' off the press, ' +
+  'and three times the bundle came home as heavy as a Sunday pocket. ' +
+  '24 hours have passed with no news under your door, and that ain\'t right.',
   '',
-  'A quiet street is a fine thing, but a full day of silence is no natural thing. ' +
-  'Something is probably broken, friend. The Gmail filter may have gone sour, the trigger ' +
-  'may have been swept into the gutter, or the script may have tripped on its own bootstraps ' +
-  'before it reached the end.',
+  'Something is probably broken, friend. Maybe the Gmail filter went sour, maybe the trigger ' +
+  'got swept into the gutter, or maybe the script tripped over its own bootstraps before it ' +
+  'reached the end.',
   '',
-  'Pray send word to your mail administrator posthaste, and let them take a look. ' +
-  'You will hear nothing more from this alert until the news returns.',
+  'Scram over to your mail administrator, quick as a newsie on a hot day, and tell ' +
+  'em to take a look. Till the news comes back, you won\'t hear another peep from this alert.',
   '',
   'Yours in ink and sawdust,',
-  'The Extry-Extry Newsboy',
+  'The Newsboy',
 ].join('\n');
 
 // Counts a run that found no news. The third run in a row sends one alert. The count
