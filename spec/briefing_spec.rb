@@ -103,11 +103,13 @@ RSpec.describe 'Newsletter briefing script' do
 
     it 'states the upgraded acceptance criteria and scope in BUILD_SPEC.md' do
       spec = File.read(SPEC_DOC_PATH)
-      expect(spec).to include('leads with the stories covered by the most distinct sources')
-      expect(spec).to include('No newsletter in the window is dropped silently')
+      expect(spec).to include('The briefing leads with the stories covered by the most distinct sources, then groups the rest by topic')
+      expect(spec).to include('No newsletter in the window is dropped silently. Skipped counts appear in the footer.')
       expect(spec).to include('Each run finishes within the Apps Script time limit.')
+      expect(spec).to include('Campaign accounts: mailboxes that belong to a campaign or company.')
       expect(spec).to include("Newsletters from other people's campaigns are in scope.")
       expect(spec).not_to include('Campaign or work mailboxes')
+      expect(spec).not_to include('The briefing groups items by topic')
     end
 
     it 'declares the version in src/Code.gs' do
