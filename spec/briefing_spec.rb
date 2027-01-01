@@ -271,6 +271,88 @@ RSpec.describe 'Newsletter briefing script' do
                                 'subject' => 'Morning briefing', 'body' => 'Body text' }])
     end
 
+    it 'removes footer lines before the per-message cap is applied' do
+      result = run_js(<<~JS)
+        #{harness}
+        const footer = 'Unsubscribe from this list\\nManage preferences\\nView in browser\\n'.repeat(20);
+        const item = { getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'Bridges', getPlainBody: () => footer + 'The bridge reopens Monday.' };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [item] }] };
+        CONFIG.maxCharsPerEmail = 40;
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify(sentMessages[0].body));
+      JS
+      expect(result).to eq('The bridge reopens Monday.')
+    end
+
+    it 'keeps a long story paragraph that mentions a privacy policy' do
+      result = run_js(<<~JS)
+        #{harness}
+        const story = 'The council debated a new privacy policy for city cameras. ' +
+          'Residents spoke for two hours before the vote was delayed to spring.';
+        const item = { getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'Cameras', getPlainBody: () => story + ' ' + 'x'.repeat(200) };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [item] }] };
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify(sentMessages[0].body));
+      JS
+      expect(result).to include('privacy policy for city cameras')
+    end
+
+    it 'scrubs links and long numbers from the sender and subject sent to the model' do
+      result = run_js(<<~JS)
+        #{harness}
+        const item = { getDate: () => new Date(), getFrom: () => 'Desk 123456 <desk@example.com>',
+          getSubject: () => 'Code 12345678 at https://example.com/x', getPlainBody: () => 'Body' };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [item] }] };
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify(sentMessages[0]));
+      JS
+      expect(result['from']).to eq('Desk [number removed] <desk@example.com>')
+      expect(result['subject']).to eq('Code [number removed] at [link removed]')
+    end
+
+    it 'collapses exact repeats from one sender into one item' do
+      result = run_js(<<~JS)
+        #{harness}
+        const item = { getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'Daily', getPlainBody: () => 'Same story.' };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [item, item, item] }] };
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify(sentMessages.length));
+      JS
+      expect(result).to eq(1)
+    end
+
+    it 'keeps two editions that share a sender and subject but differ in body' do
+      result = run_js(<<~JS)
+        #{harness}
+        const a = { getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'Daily', getPlainBody: () => 'Monday story.' };
+        const b = { getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'Daily', getPlainBody: () => 'Tuesday story.' };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [a, b] }] };
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify(sentMessages.length));
+      JS
+      expect(result).to eq(2)
+    end
+
     it 'sends a skip notice and advances LAST_RUN when Gemini returns no text' do
       result = run_js(<<~JS)
         #{harness}
@@ -305,9 +387,9 @@ RSpec.describe 'Newsletter briefing script' do
     it 'caps the corpus and sends only the messages that fit' do
       result = run_js(<<~JS)
         #{harness}
-        const big = { getDate: () => new Date(), getFrom: () => 'a@example.com',
-          getSubject: () => 'x'.repeat(200), getPlainBody: () => 'y'.repeat(5000) };
-        globalThis.GmailApp = { search: () => [{ getMessages: () => [big, big, big, big, big] }] };
+        const big = i => ({ getDate: () => new Date(), getFrom: () => 'a@example.com',
+          getSubject: () => 'x'.repeat(200), getPlainBody: () => 'y'.repeat(5000) + i });
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [big(1), big(2), big(3), big(4), big(5)] }] };
         CONFIG.maxCorpusChars = 7000;
         fetchReturning(200, '**Topic**\\n* Item [1].');
         briefing();
