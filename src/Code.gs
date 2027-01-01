@@ -92,14 +92,17 @@ function markdownToHtml(markdown) {
 
 // One line under the summary that counts what this briefing did not summarize.
 function briefingNote(seen, summarized, overBudget, duplicates, boilerplateOnly,
-  overThreadCap) {
+  hitThreadCap) {
   const parts = ['Seen ' + seen + ' newsletters, summarized ' + summarized + '.'];
   if (overBudget) {
     parts.push(overBudget + ' did not fit this briefing and roll into the next one.');
   }
   if (duplicates) parts.push(duplicates + ' repeated messages merged.');
   if (boilerplateOnly) parts.push(boilerplateOnly + ' had no text after cleaning.');
-  if (overThreadCap) parts.push(overThreadCap + ' threads beyond the thread cap were not read.');
+  // The search reads at most one thread past the cap, so the excess has no count.
+  if (hitThreadCap) {
+    parts.push('More than ' + CONFIG.maxThreads + ' threads matched. The extra threads were not read.');
+  }
   return parts.join(' ');
 }
 
@@ -133,7 +136,7 @@ function briefing() {
   const found = GmailApp.search(
     `label:${CONFIG.label} after:${since}`, 0, CONFIG.maxThreads + 1);
   const threads = found.slice(0, CONFIG.maxThreads);
-  const overThreadCap = found.length - threads.length;
+  const hitThreadCap = found.length > threads.length;
 
   const period = Utilities.formatDate(new Date(now),
     Session.getScriptTimeZone(), 'MMM d, h:mm a');
@@ -198,7 +201,7 @@ function briefing() {
   // every message in the window was processed, so it moves to now.
   const nextLastRun = carryFromMs === null ? now : carryFromMs - 1;
   const note = briefingNote(candidates.length + duplicates + boilerplateOnly,
-    messages.length, overBudget, duplicates, boilerplateOnly, overThreadCap);
+    messages.length, overBudget, duplicates, boilerplateOnly, hitThreadCap);
 
   // The rules go in the system instruction. The messages go in the user turn as JSON.
   const systemInstruction =
@@ -242,7 +245,7 @@ function briefing() {
       (candidate && candidate.finishReason) || 'no text returned';
     MailApp.sendEmail(CONFIG.recipient, 'Newsletter briefing skipped',
       'Gemini returned no briefing for this window (' + reason + '). ' +
-      'The messages in it were not summarized. The next run starts after them.');
+      'The messages sent to it were not summarized. The next run starts after them.');
     props.setProperty('LAST_RUN', String(nextLastRun));
     return;
   }

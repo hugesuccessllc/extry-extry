@@ -499,7 +499,24 @@ RSpec.describe 'Newsletter briefing script' do
       expect(result['body']).to include('1 repeated messages merged.')
       expect(result['body']).to include('1 had no text after cleaning.')
       expect(result['html']).to include('1 had no text after cleaning.')
-      expect(result['lastRun']).not_to eq(String(1_700_000_000_000 - 60_000))
+      expect(Integer(result['lastRun'])).to be > 1_700_000_001_000
+    end
+
+    it 'keeps carried messages for the next run when Gemini returns no text' do
+      result = run_js(<<~JS)
+        #{harness}
+        const base = 1700000000000;
+        const mk = i => ({ getDate: () => new Date(base + i * 1000), getFrom: () => 'a@example.com',
+          getSubject: () => 'S' + i, getPlainBody: () => 'y'.repeat(4000) + i });
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [mk(1), mk(2)] }] };
+        CONFIG.maxCorpusChars = 7000;
+        props.LAST_RUN = String(base - 60000);
+        fetchReturning(200, '');
+        briefing();
+        console.log(JSON.stringify({ lastRun: props.LAST_RUN, subject: sent[0][1] }));
+      JS
+      expect(result['subject']).to eq('Newsletter briefing skipped')
+      expect(result['lastRun']).to eq(String(1_700_000_000_000 + 2000 - 1))
     end
 
     it 'accounts for all 50 messages in a busy window as summarized or rolled over' do
@@ -540,7 +557,7 @@ RSpec.describe 'Newsletter briefing script' do
         console.log(JSON.stringify(sent[0][2]));
       JS
       expect(result).to include('Seen 2 newsletters, summarized 2.')
-      expect(result).to include('1 threads beyond the thread cap were not read.')
+      expect(result).to include('More than 2 threads matched. The extra threads were not read.')
     end
 
     it 'sends a plain failure notice and keeps LAST_RUN unchanged on a Gemini error' do
