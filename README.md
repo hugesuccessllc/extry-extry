@@ -29,7 +29,7 @@ Google changes these terms, and some questions about billed projects are still o
 Stay on the free tier unless one of these is true:
 
 - Privacy matters to you. Newsletters can contain personal or work content, and the paid tier keeps prompts out of product improvement.
-- Briefings miss content because of limits. The footer line says "not reached" when messages did not fit in a run. A failure email that reports HTTP 429 means you hit the rate limit. If you see either one often, turn on billing.
+- Briefings miss content because of limits. The footer line says "not reached" when messages did not fit in a run. A failure email that reports HTTP 429 means you hit the rate limit. If you see either one often, either reduce your newsletter subscriptions, or turn on billing. At present, extry-extry appears to cost about a penny a day at the lowest paid teir.
 
 ## Setup
 
