@@ -10,6 +10,7 @@ const CONFIG = {
   maxStories: 10,              // stories in the final briefing
   maxCalls: 8,                 // safety cap on Gemini calls per run, including retries
   timeBudgetMs: 270000,        // 4.5 minutes. Apps Script stops a run at 6 minutes.
+  emptyRunsAlert: 3,           // runs in a row with no news before the owner is alerted
   briefAllowanceMs: 60000,     // time kept back for the briefing call when deciding to merge
   model: 'gemini-3.5-flash-lite', // lowest-cost model; see README for upgrade notes
   defaultLookbackHours: 12,    // used only on the first run
@@ -279,6 +280,36 @@ function senderDomain(from) {
   return labels.slice(twoPartSuffix ? -3 : -2).join('.');
 }
 
+// Fixed text, written once here so it still goes out when Gemini is the part that is broken.
+const EMPTY_ALERT_SUBJECT = '📯 Extry, extry! Not a peep from the newsboys in a full day';
+const EMPTY_ALERT_BODY = [
+  'Hark, good reader! Three times the newsboys should have come hollering up your stoop, ' +
+  'and three times the sack came home as empty as a Sunday pocket. ' +
+  '24 hours have passed with no news under your door.',
+  '',
+  'A quiet street is a fine thing, but a full day of silence is no natural thing. ' +
+  'Something is probably broken, friend. The Gmail filter may have gone sour, the trigger ' +
+  'may have been swept into the gutter, or the script may have tripped on its own bootstraps ' +
+  'before it reached the end.',
+  '',
+  'Pray send word to your mail administrator posthaste, and let them take a look. ' +
+  'You will hear nothing more from this alert until the news returns.',
+  '',
+  'Yours in ink and sawdust,',
+  'The Extry-Extry Newsboy',
+].join('\n');
+
+// Counts a run that found no news. The third run in a row sends one alert. The count
+// goes back to zero on any run that sends a briefing, and it never repeats an alert.
+function countEmptyRun(props) {
+  const count = Number(props.getProperty('EMPTY_RUNS') || 0) + 1;
+  // Send first, then store the count. If the send fails, the next run tries again.
+  if (count === CONFIG.emptyRunsAlert) {
+    MailApp.sendEmail(CONFIG.recipient, EMPTY_ALERT_SUBJECT, EMPTY_ALERT_BODY);
+  }
+  props.setProperty('EMPTY_RUNS', String(count));
+}
+
 function sendFailure(code) {
   // Do not advance LAST_RUN, so the next run retries the same window.
   MailApp.sendEmail(CONFIG.recipient, 'Newsletter briefing failed',
@@ -346,6 +377,7 @@ function briefing() {
       return;
     }
     // Nothing new to summarize: send nothing, skip Gemini, and move the window forward.
+    countEmptyRun(props);
     props.setProperty('LAST_RUN', String(now));
     return;
   }
@@ -414,6 +446,7 @@ function briefing() {
       'Gemini found no news stories in the messages it read' + reason + '. ' +
       'The messages sent to it were not summarized. The next run starts after them.');
     props.setProperty('LAST_RUN', String(nextLastRun));
+    props.setProperty('EMPTY_RUNS', '0'); // mail arrived, so the streak of empty runs is over
     return;
   }
 
@@ -451,6 +484,7 @@ function briefing() {
       'Gemini returned no briefing for this window (' + reply.reason + '). ' +
       'The messages sent to it were not summarized. The next run starts after them.');
     props.setProperty('LAST_RUN', String(nextLastRun));
+    props.setProperty('EMPTY_RUNS', '0'); // mail arrived, so the streak of empty runs is over
     return;
   }
   const summary = reply.text;
@@ -483,6 +517,7 @@ function briefing() {
   mark('send');
 
   props.setProperty('LAST_RUN', String(nextLastRun));
+  props.setProperty('EMPTY_RUNS', '0'); // a briefing went out, so the streak is over
 }
 
 function setupTriggers() {

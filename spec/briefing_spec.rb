@@ -874,6 +874,74 @@ RSpec.describe 'Newsletter briefing script' do
       expect(result['lastRun']).to eq(String(1_700_000_000_000 + 1000 - 1))
     end
 
+    # Runs the briefing once per entry in +plan+. Each entry is 'empty', 'news', 'error',
+    # or 'old' (a thread whose only message is older than LAST_RUN).
+    def empty_run_plan(plan)
+      <<~JS
+        #{harness}
+        const base = 1700000000000;
+        let mode = 'empty';
+        globalThis.GmailApp = { search: () => {
+          if (mode === 'empty') return [];
+          if (mode === 'old') return [{ getMessages: () => [{ getDate: () => new Date(base - 3600000),
+            getFrom: () => 'a@example.com', getSubject: () => 'Old', getPlainBody: () => 'Old story' }] }];
+          return [{ getMessages: () => [message] }];
+        } };
+        props.LAST_RUN = String(base);
+        for (const step of #{plan.to_json}) {
+          mode = step;
+          if (step === 'error') fetchReturning(500, '');
+          else if (step === 'blocked') fetchReturning(200, '');
+          else fetchReturning(200, '**Topic**\\n* Item [1].');
+          briefing();
+        }
+        const alerts = sent.filter(s => s[1].includes('Not a peep'));
+        console.log(JSON.stringify({ alerts: alerts.length, alertBody: alerts.length ? alerts[0][2] : null,
+          emptyRuns: props.EMPTY_RUNS,
+          briefings: sent.filter(s => s[1].includes('News digest')).length }));
+      JS
+    end
+
+    it 'sends one alert on the third empty run in a row and not again after that' do
+      result = run_js(empty_run_plan(%w[empty empty empty empty]))
+      expect(result['alerts']).to eq(1)
+      expect(result['emptyRuns']).to eq('4')
+    end
+
+    it 'says 24 hours passed, something is probably broken, and to tell the mail administrator' do
+      result = run_js(empty_run_plan(%w[empty empty empty]))
+      expect(result['alertBody']).to include('24 hours have passed with no news')
+      expect(result['alertBody']).to include('Something is probably broken')
+      expect(result['alertBody']).to include('mail administrator')
+    end
+
+    it 'resets the streak when a briefing goes out' do
+      result = run_js(empty_run_plan(%w[empty empty news empty empty]))
+      expect(result['alerts']).to eq(0)
+      expect(result['briefings']).to eq(1)
+    end
+
+    it 'alerts again after a briefing, when a new streak reaches three' do
+      result = run_js(empty_run_plan(%w[empty empty empty news empty empty empty]))
+      expect(result['alerts']).to eq(2)
+    end
+
+    it 'treats a skip notice as mail that ends the streak' do
+      result = run_js(empty_run_plan(%w[empty empty blocked empty]))
+      expect(result['alerts']).to eq(0)
+      expect(result['emptyRuns']).to eq('1')
+    end
+
+    it 'does not count a Gemini error as an empty run or reset the streak' do
+      result = run_js(empty_run_plan(%w[empty empty error empty]))
+      expect(result['alerts']).to eq(1)
+    end
+
+    it 'counts a run with only old mail as an empty run' do
+      result = run_js(empty_run_plan(%w[old old old]))
+      expect(result['alerts']).to eq(1)
+    end
+
     it 'sends a plain failure notice and keeps LAST_RUN unchanged on a Gemini error' do
       result = run_js(<<~JS)
         #{harness}
