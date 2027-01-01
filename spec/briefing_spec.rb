@@ -125,6 +125,50 @@ RSpec.describe 'Newsletter briefing script' do
     end
   end
 
+  describe 'cleanBody' do
+    def clean(text)
+      run_js("console.log(JSON.stringify(cleanBody(#{text.to_json})));")
+    end
+
+    it 'keeps wrapped story lines that mention footer words' do
+      story = [
+        'The FTC now requires that users can unsubscribe with one click.',
+        'Meta updated its privacy policy on Tuesday, drawing complaints',
+        'privacy policy changes will reach voters next month.',
+        'unsubscribe rates doubled after the redesign.',
+        'The mayor said all rights reserved for tenants would be restored.',
+        'The museum dropped the © symbol from its 2026 posters.'
+      ].join("\n")
+      expect(clean(story)).to eq(story)
+    end
+
+    it 'removes common footer lines' do
+      footer = [
+        'Unsubscribe',
+        'Unsubscribe <https://example.com/u>',
+        'To unsubscribe, click here.',
+        'If this is too much, click here to unsubscribe',
+        'Forward to a friend | Unsubscribe',
+        'Manage your email preferences',
+        'View this email in your browser',
+        'You’re receiving this email because you signed up.',
+        "You're receiving this newsletter as a member.",
+        'Privacy Policy | Terms',
+        'Copyright © 2026 Example Media',
+        'Example Media. All rights reserved.'
+      ]
+      expect(clean((['Story.'] + footer).join("\n"))).to eq('Story.')
+    end
+
+    it 'removes a footer line made long only by a tracking URL' do
+      expect(clean("Story.\nUnsubscribe: https://example.com/#{'a' * 300}")).to eq('Story.')
+    end
+
+    it 'handles CRLF line endings and collapses the blank lines left behind' do
+      expect(clean("One.\r\n\r\nUnsubscribe\r\n\r\n\r\nTwo.\r\n")).to eq("One.\n\nTwo.")
+    end
+  end
+
   describe 'renderEmailHtml' do
     let(:html) do
       lines = ['[1] The Statesman <news@example.com> — "Morning & Evening" (Dec 31, 11:13 AM)']
@@ -269,6 +313,22 @@ RSpec.describe 'Newsletter briefing script' do
       messages = JSON.parse(payload['contents'][0]['parts'][0]['text'])
       expect(messages).to eq([{ 'id' => 1, 'from' => 'The Statesman <news@example.com>',
                                 'subject' => 'Morning briefing', 'body' => 'Body text' }])
+    end
+
+    it 'sends up to 8000 characters of each body and lists real metadata in Sources' do
+      result = run_js(<<~JS)
+        #{harness}
+        const item = { getDate: () => new Date(), getFrom: () => 'Desk 123456 <desk@example.com>',
+          getSubject: () => 'Code 12345678', getPlainBody: () => 'y'.repeat(9000) };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [item] }] };
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const sentMessages = JSON.parse(JSON.parse(fetchCalls[0].options.payload)
+          .contents[0].parts[0].text);
+        console.log(JSON.stringify({ length: sentMessages[0].body.length, mail: sent[0][2] }));
+      JS
+      expect(result['length']).to eq(8000)
+      expect(result['mail']).to include('[1] Desk 123456 <desk@example.com> — "Code 12345678"')
     end
 
     it 'removes footer lines before the per-message cap is applied' do

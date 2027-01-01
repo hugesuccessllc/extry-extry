@@ -20,15 +20,31 @@ function scrub(text) {
     .replace(/\b\d{6,8}\b/g, '[number removed]');
 }
 
-// Footer, unsubscribe, and legal lines. Only short lines match, so a long story
-// that mentions a privacy policy is kept.
-const BOILERPLATE = /unsubscribe|manage (your )?(email )?preferences|email preferences|view (this email )?in (your )?browser|you (are|'re) receiving this|all rights reserved|privacy policy|©/i;
+// Footer, unsubscribe, and legal lines. Plain-text mail wraps paragraphs into short
+// lines, so a keyword alone is not enough. Each pattern needs footer wording, so a
+// story that mentions unsubscribing or a privacy policy is kept.
+const BOILERPLATE = [
+  // A line that starts with a footer link label, followed by nothing or a separator.
+  /^\W*((click|tap) here to |to )?(unsubscribe|manage (your )?((email|subscription) )?preferences|(update )?(your )?email preferences|view (this (email|newsletter) )?in (your )?browser|privacy policy)\s*($|[|·•:,.()\[\]<>-]|here\b|from (this|these|our)\b|https?:)/i,
+  /[|·•]\s*(unsubscribe|manage (your )?(email )?preferences|privacy policy)\b/i,
+  /\b(click|tap) here to unsubscribe\b|\bunsubscribe (here\b|from (this|these|our) (list|e-?mail|newsletter|mailing))/i,
+  /\byou( are|['’]re) receiving this (e-?mail|newsletter|message)\b/i,
+  /\ball rights reserved\s*($|[.|])/i,
+  /^[\s*|]*(copyright\s*)?©\s*(copyright\s*)?\d{4}/i,
+];
 const BOILERPLATE_MAX_LINE = 200;
+
+// True for a short footer line. URLs do not count toward the length, because
+// tracking links can make a footer line very long.
+function isBoilerplate(line) {
+  return line.replace(/https?:\/\/\S+/gi, '').length <= BOILERPLATE_MAX_LINE &&
+    BOILERPLATE.some(pattern => pattern.test(line));
+}
 
 // Remove footer lines before any cap is applied, so they cannot use up the budget.
 function cleanBody(text) {
-  return (text || '').split('\n')
-    .filter(line => !(line.length <= BOILERPLATE_MAX_LINE && BOILERPLATE.test(line)))
+  return (text || '').split(/\r?\n/)
+    .filter(line => !isBoilerplate(line))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
