@@ -101,6 +101,15 @@ RSpec.describe 'Newsletter briefing script' do
       expect(File.exist?(SCRIPT_PATH)).to be(true)
     end
 
+    it 'states the upgraded acceptance criteria and scope in BUILD_SPEC.md' do
+      spec = File.read(SPEC_DOC_PATH)
+      expect(spec).to include('leads with the stories covered by the most distinct sources')
+      expect(spec).to include('No newsletter in the window is dropped silently')
+      expect(spec).to include('Each run finishes within the Apps Script time limit.')
+      expect(spec).to include("Newsletters from other people's campaigns are in scope.")
+      expect(spec).not_to include('Campaign or work mailboxes')
+    end
+
     it 'declares the version in src/Code.gs' do
       expect(File.read(SCRIPT_PATH)).to match(/^const VERSION = 'v1\.\d{8}\.\d+';$/)
     end
