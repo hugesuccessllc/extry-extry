@@ -1,6 +1,6 @@
 // Bump this on every change. The digest footer shows it, so you can tell
 // which copy of the script is deployed. Format: v1.YYYYMMDD.N
-const VERSION = 'v1.20261231.3';
+const VERSION = 'v1.20270101.1';
 
 const CONFIG = {
   label: 'newsletter',
