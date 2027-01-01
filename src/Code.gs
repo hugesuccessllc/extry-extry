@@ -1,6 +1,6 @@
 // Bump this on every change. The digest footer shows it, so you can tell
 // which copy of the script is deployed. Format: v1.YYYYMMDD.N
-const VERSION = 'v1.20270101.1';
+const VERSION = 'v1.20270101.2';
 
 const CONFIG = {
   label: 'newsletter',
@@ -435,10 +435,10 @@ function briefing() {
       props.setProperty('LAST_RUN', String(nextLastRun));
       return;
     }
-    // The first chunk never gave a usable reply. Retry the same window next run.
-    MailApp.sendEmail(CONFIG.recipient, 'Newsletter briefing failed',
-      'Gemini gave no readable story list for the newsletters in this window. ' +
-      'The next run will retry.');
+    // The first chunk never gave a usable reply. Nothing is sent. The log line is the only
+    // trace, and the next run retries the same window.
+    Logger.log('Gemini gave no readable story list for the first chunk. Retrying the same ' +
+      'window next run.');
     return;
   }
 

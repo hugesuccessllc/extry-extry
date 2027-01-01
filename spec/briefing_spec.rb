@@ -718,17 +718,20 @@ RSpec.describe 'Newsletter briefing script' do
       expect(result['lastRun']).to eq(String(1_700_000_000_000 + 2000 - 1))
     end
 
-    it 'sends a failure notice and keeps LAST_RUN when the first chunk is malformed twice' do
+    it 'logs locally, sends nothing, and keeps LAST_RUN when the first chunk is malformed twice' do
       result = run_js(<<~JS)
         #{harness}
+        const logs = [];
+        globalThis.Logger = { log: m => logs.push(m) };
         globalThis.GmailApp = { search: () => [{ getMessages: () => [message] }] };
         globalThis.UrlFetchApp = { fetch: () => ({ getResponseCode: () => 200,
           getContentText: () => JSON.stringify({ candidates: [{ content: { parts: [{ text: 'not json' }] } }] }) }) };
         briefing();
-        console.log(JSON.stringify({ sent, props }));
+        console.log(JSON.stringify({ sent, props, logs }));
       JS
-      expect(result['sent'].first[1]).to eq('Newsletter briefing failed')
+      expect(result['sent']).to be_empty
       expect(result['props']).not_to have_key('LAST_RUN')
+      expect(result['logs']).to include(a_string_including('Gemini gave no readable story list'))
     end
 
     it 'drops story ids that name no message in the chunk' do

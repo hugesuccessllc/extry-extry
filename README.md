@@ -137,7 +137,7 @@ Check a path before you commit it with `git check-ignore -v <path>`. It prints t
 - **A failure email arrived.** Gemini returned an error, such as a bad key, a bad model ID, a billing problem, or HTTP 429 for the rate limit. The script does not advance `LAST_RUN`, so the next run covers the same window. Read the cause in **Executions**.
 - **The failure email reports HTTP 404.** The `model` value does not match a current model. Copy the ID again from the [model list](https://ai.google.dev/gemini-api/docs/models).
 - **A "Newsletter briefing skipped" email arrived.** Gemini found no news stories in the messages it read, or it answered with no text, usually because it blocked the content.
-- **A "Newsletter briefing failed" email says Gemini gave no readable story list.** The first chunk returned malformed JSON twice. The next run retries the same window. The email gives the reason Gemini reported. Check **Executions** if it happens often.
+- **Executions says Gemini gave no readable story list.** The first chunk returned malformed JSON twice. No email is sent, and the next run retries the same window. Check **Executions** if it happens often.
 - **The permissions prompt keeps returning.** Run the function once from the editor and approve every item on the screen.
 - **AI Studio or project creation fails for a Workspace user.** Send your admin the steps in [Workspace accounts](docs/workspace-setup.md). The error messages and their fixes are in the [AI Studio Workspace guide](https://aistudio.google.com/docs/workspace#project-creation-errors).
 
