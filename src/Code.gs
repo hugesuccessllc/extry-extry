@@ -1,6 +1,6 @@
 // Bump this on every change. The digest footer shows it, so you can tell
 // which copy of the script is deployed. Format: v1.YYYYMMDD.N
-const VERSION = 'v1.20270101.2';
+const VERSION = 'v1.20270101.3';
 
 const CONFIG = {
   label: 'newsletter',
@@ -313,9 +313,9 @@ function countEmptyRun(props) {
 }
 
 function sendFailure(code) {
-  // Do not advance LAST_RUN, so the next run retries the same window.
-  MailApp.sendEmail(CONFIG.recipient, 'Newsletter briefing failed',
-    'Gemini returned HTTP ' + code + '. The next run will retry.');
+  // Do not advance LAST_RUN, so the next run retries the same window. Diagnostics go to
+  // the execution log, not to the owner's inbox.
+  Logger.log('Gemini returned HTTP ' + code + '. The next run will retry.');
 }
 
 function briefing() {
@@ -444,8 +444,7 @@ function briefing() {
 
   if (stories.length === 0) {
     const reason = blockedReason ? ' (' + blockedReason + ')' : '';
-    MailApp.sendEmail(CONFIG.recipient, 'Newsletter briefing skipped',
-      'Gemini found no news stories in the messages it read' + reason + '. ' +
+    Logger.log('Gemini found no news stories in the messages it read' + reason + '. ' +
       'The messages sent to it were not summarized. The next run starts after them.');
     props.setProperty('LAST_RUN', String(nextLastRun));
     props.setProperty('EMPTY_RUNS', '0'); // mail arrived, so the streak of empty runs is over
@@ -481,9 +480,8 @@ function briefing() {
   mark('brief');
   if (!reply.text) {
     // Gemini answered but returned no text, usually a safety block. Retrying the same
-    // window would fail the same way, so tell the owner and move on.
-    MailApp.sendEmail(CONFIG.recipient, 'Newsletter briefing skipped',
-      'Gemini returned no briefing for this window (' + reply.reason + '). ' +
+    // window would fail the same way, so log the reason and move on.
+    Logger.log('Gemini returned no briefing for this window (' + reply.reason + '). ' +
       'The messages sent to it were not summarized. The next run starts after them.');
     props.setProperty('LAST_RUN', String(nextLastRun));
     props.setProperty('EMPTY_RUNS', '0'); // mail arrived, so the streak of empty runs is over
