@@ -910,9 +910,9 @@ RSpec.describe 'Newsletter briefing script' do
 
     it 'says 24 hours passed, something is probably broken, and to tell the mail administrator' do
       result = run_js(empty_run_plan(%w[empty empty empty]))
-      expect(result['alertBody']).to include('24 hours have passed with no news')
-      expect(result['alertBody']).to include('Something is probably broken')
+      expect(result['alertBody']).to include('24 hours')
       expect(result['alertBody']).to include('mail administrator')
+      expect(result['alertBody']).to include('funnypapers')
     end
 
     it 'resets the streak when a briefing goes out' do

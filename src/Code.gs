@@ -282,20 +282,23 @@ function senderDomain(from) {
 
 // Fixed text, written once here so it still goes out when Gemini is the part that is broken.
 const EMPTY_ALERT_SUBJECT = 'Extra! Extra! Not a peep from the newsies in a full day';
+
 const EMPTY_ALERT_BODY = [
-  'Hey, Mister! Three times the papers should have come rollin\' off the press, ' +
-  'and three times the bundle came home as heavy as a Sunday pocket. ' +
-  '24 hours have passed with no news under your door, and that ain\'t right.',
+  'Hey, bucko! Three times the presses oughta been thunderin\', and three times ' +
+  'the bundle came out as light as a Sunday pocket. A whole 24 hours gone by ' +
+  'without a scrap of news under your door, and that ain\'t on the level.',
   '',
-  'Something is probably broken, friend. Maybe the Gmail filter went sour, maybe the trigger ' +
-  'got swept into the gutter, or maybe the script tripped over its own bootstraps before it ' +
-  'reached the end.',
+  'Somethin\'s gone belly-up, palooka. Maybe the Gmail filter\'s got its wires ' +
+  'crossed, maybe the trigger\'s taken a powder, or maybe the script tripped ' +
+  'over its own two feet and never made it to the finish line.',
   '',
-  'Scram over to your mail administrator, quick as a newsie on a hot day, and tell ' +
-  'em to take a look. Till the news comes back, you won\'t hear another peep from this alert.',
+  'Now hustle on over to your mail administrator, pronto, and tell \'em to ' +
+  'get their snoot into the machinery. Till the presses start rollin\' again, ' +
+  'you won\'t hear another peep outta this here alert. Not a one!',
   '',
-  'Yours in ink and sawdust,',
-  'The Newsboy',
+  'Seeya in the funnypapers!',
+  '',
+  '- The Extry-Extry Newsboy'
 ].join('\n');
 
 // Counts a run that found no news. The third run in a row sends one alert. The count
