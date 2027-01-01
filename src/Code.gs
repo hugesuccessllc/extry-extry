@@ -9,6 +9,8 @@ const CONFIG = {
   maxCorpusChars: 60000,       // cap on the JSON sent in one extract call (one chunk)
   maxStories: 10,              // stories in the final briefing
   maxCalls: 8,                 // safety cap on Gemini calls per run, including retries
+  timeBudgetMs: 270000,        // 4.5 minutes. Apps Script stops a run at 6 minutes.
+  briefAllowanceMs: 60000,     // time kept back for the briefing call when deciding to merge
   model: 'gemini-3.5-flash-lite', // lowest-cost model; see README for upgrade notes
   defaultLookbackHours: 12,    // used only on the first run
   recipient: Session.getActiveUser().getEmail(),
@@ -96,7 +98,7 @@ function markdownToHtml(markdown) {
 function briefingNote(c) {
   const parts = ['Seen ' + c.seen + ' newsletters, summarized ' + c.summarized + '.'];
   if (c.overBudget) {
-    parts.push(c.overBudget + ' did not fit this briefing and roll into the next one.');
+    parts.push(c.overBudget + ' were not reached this run and roll into the next one.');
   }
   if (c.duplicates) parts.push(c.duplicates + ' repeated messages merged.');
   if (c.boilerplateOnly) parts.push(c.boilerplateOnly + ' had no text after cleaning.');
@@ -227,9 +229,9 @@ function chunkItems(items) {
 // clustering and the briefing, so extraction stops one call short of the budget.
 // Returns {status: 'ok', stories}, {status: 'blocked', reason}, {status: 'http', code},
 // or {status: 'cut'} when the budget ran out or two replies were not valid JSON.
-function extractChunk(key, chunk, budget) {
+function extractChunk(key, chunk, budget, timeUp) {
   for (let attempt = 0; attempt < 2; attempt++) {
-    if (budget.used >= CONFIG.maxCalls - 2) return { status: 'cut' };
+    if (timeUp() || budget.used >= CONFIG.maxCalls - 2) return { status: 'cut' };
     budget.used++;
     const res = callGemini(key, EXTRACT_RULES, JSON.stringify(chunk.items), true);
     if (res.getResponseCode() !== 200) return { status: 'http', code: res.getResponseCode() };
@@ -286,7 +288,13 @@ function sendFailure(code) {
 function briefing() {
   const props = PropertiesService.getScriptProperties();
   const key = props.getProperty('GEMINI_KEY');
-  const now = Date.now();
+  const start = Date.now();
+  const now = start;
+  // True once the run has used its time budget, less any allowance for the calls still
+  // to come. Apps Script kills a run at six minutes.
+  const timeUp = (allowanceMs = 0) => Date.now() - start > CONFIG.timeBudgetMs - allowanceMs;
+  // Timing for each phase goes to Executions, so the budget can be tuned.
+  const mark = label => Logger.log(label + ' ' + (Date.now() - start) + ' ms');
   const lastRun = Number(props.getProperty('LAST_RUN') || 0);
   const sinceMs = lastRun || now - CONFIG.defaultLookbackHours * 3600 * 1000;
   const since = Math.floor(sinceMs / 1000);
@@ -301,32 +309,46 @@ function briefing() {
     Session.getScriptTimeZone(), 'MMM d, h:mm a');
   const subject = `👦📰 Extry, extry! News digest for ${period}`;
 
-  // Collect every message in the window. Exact repeats and messages with no text
+  // Order the window oldest first. Bodies are read in this order, so a cut for time
+  // leaves the newest mail for the next run.
+  const refs = [];
+  threads.forEach(thread => thread.getMessages().forEach(msg => {
+    if (msg.getDate().getTime() >= sinceMs) refs.push(msg);
+  }));
+  refs.sort((a, b) => a.getDate().getTime() - b.getDate().getTime());
+
+  // Read bodies until the time budget runs out. Exact repeats and messages with no text
   // left after cleaning are counted, not sent.
   const candidates = [];
   let duplicates = 0;
   let boilerplateOnly = 0;
+  let readUpTo = refs.length;
   const seen = new Set();
-  threads.forEach(thread => thread.getMessages().forEach(msg => {
-    if (msg.getDate().getTime() < sinceMs) return;
+  for (let i = 0; i < refs.length; i++) {
+    if (timeUp()) { readUpTo = i; break; }
+    const msg = refs[i];
     const body = cleanBody(msg.getPlainBody());
     // Drop exact repeats: same sender, subject, and cleaned body. Two editions
     // that share a subject have different bodies, so both are kept.
     const repeatKey = [msg.getFrom(), msg.getSubject(), body].join('\n');
-    if (seen.has(repeatKey)) { duplicates++; return; }
+    if (seen.has(repeatKey)) { duplicates++; continue; }
     seen.add(repeatKey);
-    if (!body) { boilerplateOnly++; return; }
+    if (!body) { boilerplateOnly++; continue; }
     candidates.push({ msg, body });
-  }));
+  }
+  const unread = refs.length - readUpTo;
+  mark('collect');
 
   if (candidates.length === 0) {
+    if (unread > 0) {
+      // Out of time before any body was read. Roll the window forward to the first unread message.
+      props.setProperty('LAST_RUN', String(refs[readUpTo].getDate().getTime() - 1));
+      return;
+    }
     // Nothing new to summarize: send nothing, skip Gemini, and move the window forward.
     props.setProperty('LAST_RUN', String(now));
     return;
   }
-
-  // Oldest first. A cut then leaves the newest mail for the next run.
-  candidates.sort((a, b) => a.msg.getDate().getTime() - b.msg.getDate().getTime());
   // Number the messages in date order. Each id is the message's source number, and
   // every field the model sees is scrubbed.
   candidates.forEach((c, i) => {
@@ -345,7 +367,7 @@ function briefing() {
   let blocked = 0;
   let blockedReason = null;
   for (const chunk of chunks) {
-    const result = extractChunk(key, chunk, budget);
+    const result = extractChunk(key, chunk, budget, timeUp);
     if (result.status === 'http') { sendFailure(result.code); return; }
     if (result.status === 'cut') break;
     if (result.status === 'ok') {
@@ -356,19 +378,35 @@ function briefing() {
     }
     processed += chunk.ids.length;
   }
+  mark('extract');
+
+  // Move LAST_RUN to just before the first message that was not processed. Messages
+  // are in date order, so that is the first unprocessed candidate, or else the first
+  // unread message. With nothing left over, the whole window was processed.
+  const overBudget = candidates.length - processed + unread;
+  let carryFromMs = null;
+  if (processed < candidates.length) {
+    carryFromMs = candidates[processed].msg.getDate().getTime();
+  } else if (unread > 0) {
+    carryFromMs = refs[readUpTo].getDate().getTime();
+  }
+  const nextLastRun = carryFromMs === null ? now : carryFromMs - 1;
+
   if (processed === 0) {
+    if (timeUp()) {
+      // Out of time before any chunk ran. Nothing was sent, so nothing is reported.
+      // The log line is the only trace, so a run that keeps timing out shows in Executions.
+      Logger.log('Out of time before the first extract call. ' + candidates.length +
+        ' messages carried to the next run.');
+      props.setProperty('LAST_RUN', String(nextLastRun));
+      return;
+    }
     // The first chunk never gave a usable reply. Retry the same window next run.
     MailApp.sendEmail(CONFIG.recipient, 'Newsletter briefing failed',
       'Gemini gave no readable story list for the newsletters in this window. ' +
       'The next run will retry.');
     return;
   }
-
-  // Move LAST_RUN to just before the first message that was not processed. With nothing
-  // left over, every message in the window was processed, so it moves to now.
-  const overBudget = candidates.length - processed;
-  const carryFromMs = overBudget > 0 ? candidates[processed].msg.getDate().getTime() : null;
-  const nextLastRun = carryFromMs === null ? now : carryFromMs - 1;
 
   if (stories.length === 0) {
     const reason = blockedReason ? ' (' + blockedReason + ')' : '';
@@ -379,13 +417,16 @@ function briefing() {
     return;
   }
 
-  // Merge stories about the same event. Only runs with two or more stories need it.
+  // Merge stories about the same event. Only runs with two or more stories need it. A run
+  // that is close to the budget skips it, keeping a minute for the briefing call, so each
+  // story goes to the briefing as its own cluster.
   let clusters = stories;
-  if (stories.length >= 2) {
+  if (stories.length >= 2 && !timeUp(CONFIG.briefAllowanceMs)) {
     const merged = clusterStories(key, stories, budget);
     if (merged.status === 'http') { sendFailure(merged.code); return; }
     clusters = coverStories(merged.clusters, stories);
   }
+  mark('cluster');
 
   // Rank in code: more distinct sender domains first, then the newest message.
   const ranked = clusters.map(c => {
@@ -402,6 +443,7 @@ function briefing() {
   const briefRes = callGemini(key, BRIEF_RULES, JSON.stringify(briefInput), false);
   if (briefRes.getResponseCode() !== 200) { sendFailure(briefRes.getResponseCode()); return; }
   const reply = readReply(briefRes);
+  mark('brief');
   if (!reply.text) {
     // Gemini answered but returned no text, usually a safety block. Retrying the same
     // window would fail the same way, so tell the owner and move on.
@@ -423,7 +465,7 @@ function briefing() {
 
   const coveredIds = new Set(clusters.flatMap(c => c.msg_ids));
   const note = briefingNote({
-    seen: candidates.length + duplicates + boilerplateOnly,
+    seen: candidates.length + duplicates + boilerplateOnly + unread,
     summarized: usedIds.length,
     overBudget, duplicates, boilerplateOnly,
     blocked,
@@ -438,6 +480,7 @@ function briefing() {
 
   MailApp.sendEmail(CONFIG.recipient, subject, body,
     { htmlBody: renderEmailHtml(summary, sourceLines, note) });
+  mark('send');
 
   props.setProperty('LAST_RUN', String(nextLastRun));
 }
