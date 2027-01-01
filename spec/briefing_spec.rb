@@ -462,6 +462,104 @@ RSpec.describe 'Newsletter briefing script' do
       expect(result['size']).to be <= result['cap']
     end
 
+    it 'rolls messages that do not fit into the next run and moves LAST_RUN back to just before them' do
+      result = run_js(<<~JS)
+        #{harness}
+        const base = 1700000000000;
+        const mk = i => ({ getDate: () => new Date(base + i * 1000), getFrom: () => 'a@example.com',
+          getSubject: () => 'S' + i, getPlainBody: () => 'y'.repeat(4000) + i });
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [mk(3), mk(1), mk(2)] }] };
+        CONFIG.maxCorpusChars = 7000;
+        props.LAST_RUN = String(base - 60000);
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify({ lastRun: props.LAST_RUN, body: sent[0][2] }));
+      JS
+      expect(result['lastRun']).to eq(String(1_700_000_000_000 + 2000 - 1))
+      expect(result['body']).to include('Seen 3 newsletters, summarized 1.')
+      expect(result['body']).to include('2 did not fit this briefing and roll into the next one.')
+    end
+
+    it 'counts repeats and messages with no text left after cleaning in the note' do
+      result = run_js(<<~JS)
+        #{harness}
+        const base = 1700000000000;
+        const story = { getDate: () => new Date(base), getFrom: () => 'a@example.com',
+          getSubject: () => 'Daily', getPlainBody: () => 'Same story.' };
+        const footerOnly = { getDate: () => new Date(base + 1000), getFrom: () => 'b@example.com',
+          getSubject: () => 'Promo', getPlainBody: () => 'Unsubscribe\\nView in browser' };
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [story, story, footerOnly] }] };
+        props.LAST_RUN = String(base - 60000);
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify({ lastRun: props.LAST_RUN, body: sent[0][2],
+          html: sent[0][3].htmlBody }));
+      JS
+      expect(result['body']).to include('Seen 3 newsletters, summarized 1.')
+      expect(result['body']).to include('1 repeated messages merged.')
+      expect(result['body']).to include('1 had no text after cleaning.')
+      expect(result['html']).to include('1 had no text after cleaning.')
+      expect(Integer(result['lastRun'])).to be > 1_700_000_001_000
+    end
+
+    it 'keeps carried messages for the next run when Gemini returns no text' do
+      result = run_js(<<~JS)
+        #{harness}
+        const base = 1700000000000;
+        const mk = i => ({ getDate: () => new Date(base + i * 1000), getFrom: () => 'a@example.com',
+          getSubject: () => 'S' + i, getPlainBody: () => 'y'.repeat(4000) + i });
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [mk(1), mk(2)] }] };
+        CONFIG.maxCorpusChars = 7000;
+        props.LAST_RUN = String(base - 60000);
+        fetchReturning(200, '');
+        briefing();
+        console.log(JSON.stringify({ lastRun: props.LAST_RUN, subject: sent[0][1] }));
+      JS
+      expect(result['subject']).to eq('Newsletter briefing skipped')
+      expect(result['lastRun']).to eq(String(1_700_000_000_000 + 2000 - 1))
+    end
+
+    it 'accounts for all 50 messages in a busy window as summarized or rolled over' do
+      result = run_js(<<~JS)
+        #{harness}
+        const base = 1700000000000;
+        const items = Array.from({ length: 50 }, (_, i) => ({
+          getDate: () => new Date(base + i * 1000), getFrom: () => 's' + i + '@example.com',
+          getSubject: () => 'Sub ' + i, getPlainBody: () => ('word ' + i + ' ').repeat(900) }));
+        globalThis.GmailApp = { search: () => [{ getMessages: () => items }] };
+        props.LAST_RUN = String(base - 60000);
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        const body = sent[0][2];
+        const used = Number(body.match(/summarized (\\d+)\\./)[1]);
+        const carried = Number(body.match(/(\\d+) did not fit/)[1]);
+        console.log(JSON.stringify({ seen: Number(body.match(/Seen (\\d+)/)[1]), used, carried,
+          lastRunOk: props.LAST_RUN === String(base + used * 1000 - 1) }));
+      JS
+      expect(result['seen']).to eq(50)
+      expect(result['used'] + result['carried']).to eq(50)
+      expect(result['carried']).to be > 0
+      expect(result['lastRunOk']).to be(true)
+    end
+
+    it 'reports threads beyond the thread cap in the note' do
+      result = run_js(<<~JS)
+        #{harness}
+        const base = 1700000000000;
+        const thread = i => ({ getMessages: () => [{ getDate: () => new Date(base + i),
+          getFrom: () => 'a' + i + '@example.com', getSubject: () => 'S' + i,
+          getPlainBody: () => 'Story ' + i }] });
+        globalThis.GmailApp = { search: (q, start, max) => [thread(1), thread(2), thread(3)].slice(0, max) };
+        CONFIG.maxThreads = 2;
+        props.LAST_RUN = String(base - 60000);
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify(sent[0][2]));
+      JS
+      expect(result).to include('Seen 2 newsletters, summarized 2.')
+      expect(result).to include('More than 2 threads matched. The extra threads were not read.')
+    end
+
     it 'sends a plain failure notice and keeps LAST_RUN unchanged on a Gemini error' do
       result = run_js(<<~JS)
         #{harness}
