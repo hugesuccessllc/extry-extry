@@ -102,7 +102,7 @@ In **Project Settings**, find **Time zone** and choose `America/Chicago`. The tr
    - **Send email as you.** `MailApp` sends the briefing and the no-news alert. Full Gmail access already includes sending, so this adds no power ([MailApp reference](https://developers.google.com/apps-script/reference/mail/mail-app)).
    - **Run when you are not present.** `ScriptApp` creates the three daily triggers ([ScriptApp reference](https://developers.google.com/apps-script/reference/script/script-app)).
 4. Check your inbox for a briefing. If no new mail has reached the `newsletter` label since the last run, the script sends nothing. To test on mail you have already seen, open **Project Settings > Script Properties**, set `LAST_RUN` to `0`, save, and run `briefing` again. A value of `0` makes the run look back 12 hours, as it does on the first run.
-5. Open **Executions** in the left sidebar to see each run's log. Errors show there.
+5. Note where **Executions** is in the left sidebar. It holds each run's log. You need it only after the no-news alert arrives.
 
 ### Step 7: Create the schedule
 
@@ -134,7 +134,7 @@ Check a path before you commit it with `git check-ignore -v <path>`. It prints t
 - **No briefing arrived.** A run sends nothing when no new mail with text has reached the `newsletter` label, so an empty window is normal. After three such runs in a row, the script emails one fixed alert that says 24 hours passed with no news. It sends once per streak. Check the Gmail filter from Step 1, then check **Executions**.
 - **The briefing has a "Seen N newsletters" line above Sources.** N counts every message the run read. The line also counts repeats merged into one, messages with no text after cleaning, and messages that were not reached. Messages not reached this run arrive in a later briefing. A run reads at most 120 threads. If more matched, the line says so, and the extra threads are not read or carried over.
 - **The run stopped early.** A run stops reading and calling Gemini after 4.5 minutes, so Apps Script does not cut it off at six. Messages not reached arrive in the next briefing. **Executions** logs the elapsed time after each phase (`collect`, `extract`, `cluster`, `brief`, `send`). Use those times to tune `timeBudgetMs`.
-- **Executions reports a Gemini error.** Gemini returned an error, such as a bad key, a bad model ID, a billing problem, or HTTP 429 for the rate limit. The script does not advance `LAST_RUN`, so the next run covers the same window. The script sends no email for errors. Check **Executions** whenever a briefing is late.
+- **Executions reports a Gemini error.** Gemini returned an error, such as a bad key, a bad model ID, a billing problem, or HTTP 429 for the rate limit. The script does not advance `LAST_RUN`, so the next run covers the same window. The script sends no email for errors.
 - **Executions reports HTTP 404.** The `model` value does not match a current model. Copy the ID again from the [model list](https://ai.google.dev/gemini-api/docs/models).
 - **Executions says Gemini found no news stories, or returned no briefing.** Gemini found no news in the messages it read, or it answered with no text, usually because it blocked the content. The run sends nothing and the next run starts after those messages.
 - **Executions says Gemini gave no readable story list.** The first chunk returned malformed JSON twice. The next run retries the same window.
