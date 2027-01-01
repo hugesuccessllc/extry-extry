@@ -18,6 +18,7 @@ RSpec.describe 'Newsletter briefing script' do
       getScriptTimeZone: () => 'America/Chicago',
     };
     globalThis.Utilities = { formatDate: () => 'Dec 31, 11:13 AM' };
+    globalThis.Logger = { log: () => {} };
     globalThis.MailApp = { sendEmail: (...args) => sent.push(args) };
   JS
 
@@ -491,7 +492,7 @@ RSpec.describe 'Newsletter briefing script' do
       JS
       expect(result['lastRun']).to eq(String(1_700_000_000_000 + 2000 - 1))
       expect(result['body']).to include('Seen 3 newsletters, summarized 1.')
-      expect(result['body']).to include('2 did not fit this briefing and roll into the next one.')
+      expect(result['body']).to include('2 were not reached this run and roll into the next one.')
     end
 
     it 'counts repeats and messages with no text left after cleaning in the note' do
@@ -547,7 +548,7 @@ RSpec.describe 'Newsletter briefing script' do
         briefing();
         const body = sent[0][2];
         const used = Number(body.match(/summarized (\\d+)\\./)[1]);
-        const carried = Number(body.match(/(\\d+) did not fit/)[1]);
+        const carried = Number(body.match(/(\\d+) were not reached/)[1]);
         console.log(JSON.stringify({ seen: Number(body.match(/Seen (\\d+)/)[1]), used, carried,
           lastRunOk: props.LAST_RUN === String(base + used * 1000 - 1) }));
       JS
@@ -713,7 +714,7 @@ RSpec.describe 'Newsletter briefing script' do
       JS
       expect(result['subject']).to include('News digest')
       expect(result['body']).to include('Seen 2 newsletters, summarized 1.')
-      expect(result['body']).to include('1 did not fit this briefing')
+      expect(result['body']).to include('1 were not reached this run')
       expect(result['lastRun']).to eq(String(1_700_000_000_000 + 2000 - 1))
     end
 
@@ -824,6 +825,53 @@ RSpec.describe 'Newsletter briefing script' do
       JS
       expect(result['calls']).to be <= result['max']
       expect(result['calls']).to be >= 2
+    end
+
+    it 'stops calling Gemini once the time budget runs out and rolls the rest over' do
+      result = run_js(<<~JS)
+        #{harness}
+        const base = 1700000000000;
+        let clock = base;
+        Date.now = () => clock;
+        const mk = i => ({ getDate: () => new Date(base + i * 1000), getFrom: () => 'a@example.com',
+          getSubject: () => 'S' + i, getPlainBody: () => 'y'.repeat(4000) + i });
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [mk(1), mk(2)] }] };
+        CONFIG.maxCorpusChars = 5000;
+        props.LAST_RUN = String(base - 60000);
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        const answer = UrlFetchApp.fetch;
+        UrlFetchApp.fetch = (url, options) => { const r = answer(url, options); clock += 300000; return r; };
+        briefing();
+        const extracts = fetchCalls.filter(c => JSON.parse(c.options.payload)
+          .systemInstruction.parts[0].text.startsWith('You extract'));
+        console.log(JSON.stringify({ extracts: extracts.length, total: fetchCalls.length,
+          lastRun: props.LAST_RUN, body: sent[0][2] }));
+      JS
+      expect(result['extracts']).to eq(1)
+      expect(result['total']).to eq(2)
+      expect(result['lastRun']).to eq(String(1_700_000_000_000 + 2000 - 1))
+      expect(result['body']).to include('1 were not reached this run')
+    end
+
+    it 'stops reading message bodies once the time budget runs out' do
+      result = run_js(<<~JS)
+        #{harness}
+        const base = 1700000000000;
+        let clock = base;
+        Date.now = () => clock;
+        const mk = i => ({ getDate: () => new Date(base + i * 1000), getFrom: () => 'a' + i + '@example.com',
+          getSubject: () => 'S' + i, getPlainBody: () => { clock += 300000; return 'Story ' + i; } });
+        globalThis.GmailApp = { search: () => [{ getMessages: () => [mk(1), mk(2), mk(3)] }] };
+        props.LAST_RUN = String(base - 60000);
+        fetchReturning(200, '**Topic**\\n* Item [1].');
+        briefing();
+        console.log(JSON.stringify({ lastRun: props.LAST_RUN, sent: sent.length, gemini: fetchCalls.length }));
+      JS
+      # Out of time before any chunk ran, so nothing is sent and nothing is summarized.
+      # The oldest message, read but not extracted, rolls into the next run.
+      expect(result['sent']).to eq(0)
+      expect(result['gemini']).to eq(0)
+      expect(result['lastRun']).to eq(String(1_700_000_000_000 + 1000 - 1))
     end
 
     it 'sends a plain failure notice and keeps LAST_RUN unchanged on a Gemini error' do
